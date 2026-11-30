@@ -19,8 +19,9 @@
       * the closure:
           - snap: a ring (plug) under the lid fits inside the base's opening; a bead around it
             (45 degree flanks) clicks into a groove in the base's inner wall. The groove sits
-            lower than the bead: with the lid on the rim, its upper flank presses `snap_preload`
-            into the bead's, pulling the lid down onto the rim and centring it (no rattle). A
+            lower than the bead: with the lid on the rim, its upper flank meets the bead's (no
+            play, no rattle), or presses `snap_preload` into it (default 0), pulling the lid down
+            onto the rim. A
             notch in the base's rim (at -Y, `lever_notch`, on by default) takes a fingernail or a
             screwdriver to lever the lid off
           - screws: the lid is screwed onto posts in the base's corners (M3 self-tapping
@@ -96,7 +97,7 @@ class BoxParams:
     closure: str = "thread"
     joint_length: float = 8.0  # the snap plug's depth or the thread's length
     clearance: float = 0.25  # on each side, between the parts that slide or screw together
-    snap_preload: float = 0.1  # snap: how far the groove's upper flank presses into the bead
+    snap_preload: float = 0.0  # snap: how far the groove's upper flank presses into the bead
     lever_notch: bool = True  # snap: a notch in the base's rim to lever the lid off
     holes: int = 3
     hole_shape: str = "round"
@@ -550,7 +551,8 @@ def describe(p: BoxParams) -> str:
         inside = p.height - 2 * p.wall
     elif p.closure == "snap":
         text += (f" Snap-in lid: a {p.joint_length:g} mm deep plug with a bead that clicks into a groove; "
-                 f"it presses the lid onto the rim ({p.snap_preload:g} mm preload)"
+                 + (f"it presses the lid onto the rim ({p.snap_preload:g} mm preload)" if p.snap_preload > 0
+                    else "the bead's upper flank meets the groove's with the lid on the rim (no play)")
                  + ("; lever it off at the notch in the rim." if p.lever_notch else "; no lever notch in the rim."))
         inside = p.height - 2 * p.wall
     else:

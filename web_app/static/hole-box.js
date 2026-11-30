@@ -98,7 +98,7 @@ function parseNumber(text, negative = false) {
 const WIDTH_LABELS = { round: "Diameter (mm)", square: "Side (mm)", rectangle: "Width (mm)", hexagon: "Across flats (mm)" };
 const HOLE_LABELS = { round: "Diameter (mm)", square: "Side (mm)", hexagon: "Across flats (mm)" };
 const CLOSURE_HINTS = {
-	snap: "A ring under the lid fits into the base; a bead around it clicks into a groove in the base's wall. Lever the lid off at the notch in the rim (or leave the notch out). The length is the ring's depth; the clearance the gap on each side. The groove sits a little low, so it pulls the lid onto the rim: the preload is how far it presses into the bead (more: tighter, harder to close; 0: just touching).",
+	snap: "A ring under the lid fits into the base; a bead around it clicks into a groove in the base's wall. Lever the lid off at the notch in the rim (or leave the notch out). The length is the ring's depth; the clearance the gap on each side. The groove sits a little low, so with the lid on the rim its upper flank meets the bead's (no play): the preload presses it that much further into the bead (more: tighter, harder to close; 0: just touching).",
 	screws: "M3 countersunk self-tapping screws through the lid into posts in the base's corners (3 in a round or hexagonal box, 4 otherwise); the summary gives their longest length.",
 	thread: "The base has a threaded neck, the lid an internal thread (rounded, pitch 3 mm): it screws on. The clearance is the gap on each side between the threads.",
 };
