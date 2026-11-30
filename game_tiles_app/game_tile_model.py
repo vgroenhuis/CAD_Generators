@@ -1700,9 +1700,8 @@ def _mirror_holder(c: Ctx) -> Design:
     """A cradle along the diagonal with a slot that holds a real mirror upright: a laser-cut
     acrylic disc (MIRROR_DIAMETER x MIRROR_THICKNESS) pressed in (crush ribs grip it) or glued.
     The slot's floor is the tile's top, so the disc's centre (where a beam should hit it) is
-    BEAM_HEIGHT above the top; the disc's mid-plane passes through the tile's centre, so a beam
-    along one centre line is reflected along the other. Red lines on the -X and +Y halves show
-    the beam on the mirror's front side: the side to put the mirror's reflective face on."""
+    BEAM_HEIGHT above the top; the disc's mid-plane passes through the tile's centre. No beam is
+    drawn: a laser can come from any direction."""
     length, width, height = MIRROR_CRADLE
     sink = min(0.6, c.p.thickness - 1.0)
     end = 3.0  # the cradle's ends slope 45 degrees down from the top this far
@@ -1722,12 +1721,7 @@ def _mirror_holder(c: Ctx) -> Design:
     ribs = [Pos(u, side * (gap + rib_r - MIRROR_RIB), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
     slot = slot - ribs
     holder = Pos(0, c.cy, 0) * Rot(0, 0, 45) * Part((cradle - slot).wrapped)
-    # The beam on the mirror's front side, up to the cradle.
-    lw = c.line(1.6)
-    stop = width / 2 * math.sqrt(2) + 0.8  # where the centre lines meet the cradle
-    beam = _union([_rect(-c.w / 2 - 1, c.cy - lw / 2, -stop, c.cy + lw / 2),
-                   _rect(-lw / 2, c.cy + stop, lw / 2, c.h / 2 + 1)])
-    return Design("dark_grey", [Layer("red", beam), Layer("steel", None, solids=[holder])])
+    return Design("dark_grey", [Layer("steel", None, solids=[holder])])
 
 
 def _rib(r: float, top: float) -> Part:
@@ -2042,8 +2036,7 @@ TILE_TYPES = {
     "mirror_holder": TileType("Mirror holder (acrylic disc)", "Objects", _mirror_holder,
                               f"slotted cradle along the diagonal that holds a real mirror upright: a laser-cut acrylic disc, "
                               f"Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm, pressed in (crush ribs) or glued; its centre is "
-                              f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre. Red lines mark the "
-                              "beam on the mirror's front (reflective) side"),
+                              f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
