@@ -1731,6 +1731,93 @@ def _rib(r: float, top: float) -> Part:
     return Part((body + tip).wrapped)
 
 
+# A real laser: a 6 mm laser module, a CR2032 cell and a Cherry MX switch in a housing (laser_holder).
+LASER_DIAMETER = 6.0  # mm, the brass module
+LASER_LENGTH = 12.2  # mm, the module without its control circuit
+LASER_GROOVE = (8.2, 1.0, 1.5)  # mm: from the front, wide, deep (a rib in the cradle keys it)
+LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module, room for it (diameter)
+COIN_CELL = (20.0, 3.2)  # mm, CR2032: diameter, thickness
+MX_CUTOUT = 14.0  # mm, the Cherry MX plate cutout (square)
+MX_PLATE = 1.5  # mm, plate thickness (the switch's clips latch under it)
+MX_BELOW = 15.6  # mm, room under the plate for the switch's housing and clips
+LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front face)
+
+
+def _box(x0, x1, y0, y1, z0, z1) -> Part:
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
+
+
+def _laser_housing(c: Ctx) -> Part:
+    """The housing in tile coordinates (z = 0 on the tile's top), beam along +X at BEAM_HEIGHT.
+
+    Front block: an open-topped cradle the laser module is pressed into from above (its lips
+    narrow the opening a little, so it clicks in), with a rib that fits the module's groove,
+    and room for the control circuit behind it. Rear block: the switch's cavity under a plate
+    with the Cherry MX cutout on top, open towards the front above the cradle (the module's
+    circuit and wires go in there), and behind it a slot the CR2032 cell drops into, its
+    minus side facing the cavity: a wire through the wall at the cell's centre touches the
+    minus side, a wire through a tunnel at the floor runs under the cell and touches its edge
+    (plus). A window in the back lets you push the cell up and out."""
+    sink = min(0.6, c.p.thickness - 1.0)
+    xf = LASER_HOUSING
+    zb = BEAM_HEIGHT
+    r = LASER_DIAMETER / 2 + 0.05
+    lips = r - 0.15  # half the cradle's opening: the module clicks in past the lips
+    top_front = zb + math.sqrt(r * r - lips * lips)
+    floor = 1.2
+    x_split = 2.3  # front / rear block
+    cav_x0 = x_split - MX_BELOW
+    plate_bottom = zb + LASER_CIRCUIT[1] / 2 + 5.0  # the switch's housing (5 mm under the plate) clears the circuit
+    top_rear = plate_bottom + MX_PLATE
+    slot_w = COIN_CELL[1] + 0.3
+    wall = 1.5
+    slot_x1 = cav_x0 - wall
+    slot_x0 = slot_x1 - slot_w
+    half_y = COIN_CELL[0] / 2 + 0.4 + 1.2
+    front = _box(x_split, xf, -9.0, 9.0, -sink, top_front)
+    rear = _box(-xf, x_split, -half_y, half_y, -sink, top_rear)
+    body = front + rear
+    # The laser module's cradle with the rib for its groove, and room for its circuit.
+    groove_from, groove_w, groove_d = LASER_GROOVE
+    bore = Pos((xf + xf - LASER_LENGTH - 0.1) / 2 + 0.05, 0, zb) * Cylinder(r, LASER_LENGTH + 0.1, rotation=(0, 90, 0))
+    rib_x = xf - groove_from - groove_w / 2
+    rib = Pos(rib_x, 0, zb) * (Cylinder(r + 0.3, groove_w - 0.2, rotation=(0, 90, 0))
+                                - Cylinder(LASER_DIAMETER / 2 - groove_d + 0.3, groove_w - 0.2, rotation=(0, 90, 0)))
+    rib = rib & _box(rib_x - 1, rib_x + 1, -5, 5, zb - 5, zb)  # the lower half: the module drops onto it
+    x_back = xf - LASER_LENGTH
+    circuit = Pos((x_back + x_split - 0.2) / 2, 0, zb) * Cylinder(LASER_CIRCUIT[1] / 2, x_back - x_split + 0.2 + 0.01,
+                                                                   rotation=(0, 90, 0))
+    body = body - (bore - rib) - circuit
+    # The switch's cavity (open to the front above the cradle) and the plate's cutout.
+    body = body - _box(cav_x0, x_split + 0.1, -MX_BELOW / 2, MX_BELOW / 2, floor, plate_bottom)
+    cx = cav_x0 + MX_BELOW / 2
+    body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_CUTOUT / 2, MX_CUTOUT / 2, plate_bottom - 0.1, top_rear + 0.1)
+    # The coin cell's slot (open at the top), its contacts and the window to push it out.
+    cell_r = COIN_CELL[0] / 2
+    body = body - _box(slot_x0, slot_x1, -cell_r - 0.4, cell_r + 0.4, floor, top_rear + 0.1)
+    zc = floor + cell_r
+    minus_hole = Pos((slot_x1 + cav_x0) / 2, 0, zc) * Cylinder(0.7, wall + 0.2, rotation=(0, 90, 0))
+    minus_groove = _box(slot_x1 - 0.01, slot_x1 + 0.3, -0.5, 0.5, zc - 4.0, zc)
+    plus_tunnel = _box(slot_x1 - 0.1, cav_x0 + 0.1, -0.7, 0.7, floor - 0.01, floor + 1.4)
+    plus_groove = _box(slot_x0, slot_x1, -0.5, 0.5, floor - 0.3, floor + 0.01)
+    window = _box(-xf - 0.1, slot_x0 + 0.01, -6.0, 6.0, floor + 4.0, floor + COIN_CELL[0] - 2.0)
+    return Part((body - [minus_hole, minus_groove, plus_tunnel, plus_groove, window]).wrapped)
+
+
+def _laser_holder(c: Ctx) -> Design:
+    """A housing for a real laser module (LASER_DIAMETER x LASER_LENGTH, with a control circuit
+    and wires behind it), a CR2032 cell and a Cherry MX switch on top: pressing the switch
+    lights the laser. The beam leaves the housing's front face along +X on the tile's centre
+    line, BEAM_HEIGHT above the top (the height of a mirror holder's disc centre)."""
+    return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])])
+
+
+def _laser_housing_corners(c: Ctx) -> np.ndarray:
+    half_y = COIN_CELL[0] / 2 + 0.4 + 1.2
+    return np.array([[-LASER_HOUSING, -half_y], [LASER_HOUSING, -half_y], [LASER_HOUSING, half_y],
+                     [-LASER_HOUSING, half_y]]) + (0.0, c.cy)
+
+
 def _bridge(c: Ctx) -> Design:
     """A humpback stone bridge carrying a dirt road across a river, with a parapet on either
     side, between grassy banks. The road runs along X from edge to edge (ramps down to the tile
@@ -2033,6 +2120,12 @@ TILE_TYPES = {
     "laser": TileType("Laser", "Objects", _laser, "a horizontal red laser beam from a steel emitter with a black lens, across the tile"),
     "mirror": TileType("Mirror (diagonal)", "Objects", _mirror,
                        "upright steel mirror standing along the diagonal"),
+    "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
+                             f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (pressed into a cradle "
+                             f"with a rib in its groove), a CR2032 cell in a slot and a Cherry MX switch on top; the beam "
+                             f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
+                             "disc centre. Wire: cell plus to the laser's red lead, its white lead through the switch to "
+                             "cell minus"),
     "mirror_holder": TileType("Mirror holder (acrylic disc)", "Objects", _mirror_holder,
                               f"slotted cradle along the diagonal that holds a real mirror upright: a laser-cut acrylic disc, "
                               f"Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm, pressed in (crush ribs) or glued; its centre is "
@@ -2160,6 +2253,10 @@ def validate(p: TileParams) -> None:
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
             raise ValueError("The mirror holder's cradle does not fit on this tile: make the tile larger "
                              "(a square needs at least 35 mm).")
+    if p.tile_type == "laser_holder":
+        c = Ctx(p, 0)
+        if not all(c.inside(x, y, 0.2) for x, y in _laser_housing_corners(c)):
+            raise ValueError("The laser holder does not fit on this tile: it needs a square or rectangle of at least 40 mm.")
     if not 1 <= p.count <= MAX_COUNT:
         raise ValueError(f"Number of tiles must be between 1 and {MAX_COUNT}.")
 
