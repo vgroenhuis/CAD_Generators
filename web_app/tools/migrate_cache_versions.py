@@ -13,6 +13,12 @@ commit before that file was changed for the new fingerprints: those changes don'
 tile).
 
     python -m web_app.tools.migrate_cache_versions BASE [--apply]
+
+Or, after a change that only adds to the tiles (a new type) and leaves every existing tile as
+it was, re-tag the stored tiles of one version as the current version (the tile colour list is
+not carried over: it changes with a new type):
+
+    python -m web_app.tools.migrate_cache_versions --retag OLD_VERSION [--apply]
 """
 
 from __future__ import annotations
@@ -53,6 +59,7 @@ def same_tile_code(commit: str, base: str, roots) -> bool:
 
 
 def main() -> int:
+	retag = sys.argv[2] if sys.argv[1] == "--retag" else None
 	base = sys.argv[1]
 	apply = "--apply" in sys.argv
 	roots = disk.scope(g.cache.name)
@@ -68,7 +75,7 @@ def main() -> int:
 	ok = {}
 	for v in versions:
 		c = commits.get(v)
-		ok[v] = v == new or (c is not None and same_tile_code(c["full"], base, roots))
+		ok[v] = v == new or (v == retag if retag else c is not None and same_tile_code(c["full"], base, roots))
 		print(f"version {v}: {len(versions[v])} entries, commit {c and c['commit']}, same tile code: {ok[v]}")
 	moved = 0
 	for v, entries in versions.items():
@@ -97,6 +104,8 @@ def main() -> int:
 			new_json.write_text(json.dumps(record))
 			meta_path.unlink()
 	print(f"{moved} tiles {'moved' if apply else 'to move'} to version {new}")
+	if retag:
+		return 0
 	# The colour list of all tile types (one file).
 	colours_new = disk.path("game_tiles_colours", "all", "list", version=new)
 	for v in ok:

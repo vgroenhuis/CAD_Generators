@@ -39,7 +39,7 @@ from cad_common.text import printable_text
 
 import numpy as np
 from build123d import (
-    Align, Axis, Box, Color, Compound, Cylinder, Kind, Location, Part, Plane, Polygon, Pos, Rectangle, Rot, Sketch, export_step, extrude, mirror,
+    Align, Axis, Box, Circle, Color, Compound, Cylinder, Kind, Location, Part, Plane, Polygon, Pos, Rectangle, Rot, Sketch, export_step, extrude, mirror,
     loft, offset, revolve,
 )
 
@@ -1680,6 +1680,63 @@ def _mirror(c: Ctx) -> Design:
     return Design("dark_grey", [Layer("steel", None, solids=[plate])])
 
 
+# A real mirror: a laser-cut acrylic disc standing in a slotted cradle (mirror_holder).
+MIRROR_DIAMETER = 40.0  # mm, the acrylic disc
+MIRROR_THICKNESS = 3.0  # mm
+MIRROR_GAP = 0.15  # mm on each side of the disc in the slot
+MIRROR_RIB = 0.25  # mm, how far the crush ribs stand out of the slot's walls (they grip the disc)
+MIRROR_CRADLE = (38.0, 10.0, 7.0)  # mm: length (along the diagonal), width, height above the tile
+BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre, where a laser should aim
+
+
+def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
+    """The cradle's footprint corners (it stands along the diagonal through (0, c.cy))."""
+    length, width, _ = MIRROR_CRADLE
+    box = np.array([[-length / 2, -width / 2], [length / 2, -width / 2], [length / 2, width / 2], [-length / 2, width / 2]])
+    return _rotate(box, 45) + (0.0, c.cy)
+
+
+def _mirror_holder(c: Ctx) -> Design:
+    """A cradle along the diagonal with a slot that holds a real mirror upright: a laser-cut
+    acrylic disc (MIRROR_DIAMETER x MIRROR_THICKNESS) pressed in (crush ribs grip it) or glued.
+    The slot's floor is the tile's top, so the disc's centre (where a beam should hit it) is
+    BEAM_HEIGHT above the top; the disc's mid-plane passes through the tile's centre, so a beam
+    along one centre line is reflected along the other. Red lines on the -X and +Y halves show
+    the beam on the mirror's front side: the side to put the mirror's reflective face on."""
+    length, width, height = MIRROR_CRADLE
+    sink = min(0.6, c.p.thickness - 1.0)
+    end = 3.0  # the cradle's ends slope 45 degrees down from the top this far
+    profile = [(-length / 2, -sink), (length / 2, -sink), (length / 2, height - end), (length / 2 - end, height),
+               (-length / 2 + end, height), (-length / 2, height - end)]
+    cradle = _fin(profile, width, 0, 0.0, 0.0)
+    # The slot: the disc's outline, a little larger, with its centre lowered so it ends on a
+    # flat floor at the top (the disc rests on it, BEAM_HEIGHT up), MIRROR_GAP wider each side.
+    r = MIRROR_DIAMETER / 2 + MIRROR_GAP
+    zc = MIRROR_DIAMETER / 2 - MIRROR_GAP  # the disc, centred BEAM_HEIGHT up, touches the arc at its bottom
+    gap = MIRROR_THICKNESS / 2 + MIRROR_GAP
+    slot = Pos(0, 0, zc) * Cylinder(r, 2 * gap, rotation=(90, 0, 0))
+    slot = slot - Pos(0, 0, -50) * Box(200, 200, 100)  # nothing below the floor
+    # Crush ribs: vertical half-round ridges on the slot's walls, two on one side and one on
+    # the other, with a pointed top that guides the disc in.
+    rib_r = 0.5
+    ribs = [Pos(u, side * (gap + rib_r - MIRROR_RIB), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
+    slot = slot - ribs
+    holder = Pos(0, c.cy, 0) * Rot(0, 0, 45) * Part((cradle - slot).wrapped)
+    # The beam on the mirror's front side, up to the cradle.
+    lw = c.line(1.6)
+    stop = width / 2 * math.sqrt(2) + 0.8  # where the centre lines meet the cradle
+    beam = _union([_rect(-c.w / 2 - 1, c.cy - lw / 2, -stop, c.cy + lw / 2),
+                   _rect(-lw / 2, c.cy + stop, lw / 2, c.h / 2 + 1)])
+    return Design("dark_grey", [Layer("red", beam), Layer("steel", None, solids=[holder])])
+
+
+def _rib(r: float, top: float) -> Part:
+    """A vertical round rib from below the floor up to `top`, ending in a cone (a lead-in)."""
+    body = Pos(0, 0, -1) * Cylinder(r, top + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    tip = Pos(0, 0, top) * extrude(Circle(r), amount=r * 0.99, taper=45)
+    return Part((body + tip).wrapped)
+
+
 def _bridge(c: Ctx) -> Design:
     """A humpback stone bridge carrying a dirt road across a river, with a parapet on either
     side, between grassy banks. The road runs along X from edge to edge (ramps down to the tile
@@ -1982,6 +2039,11 @@ TILE_TYPES = {
     "laser": TileType("Laser", "Objects", _laser, "a horizontal red laser beam from a steel emitter with a black lens, across the tile"),
     "mirror": TileType("Mirror (diagonal)", "Objects", _mirror,
                        "upright steel mirror standing along the diagonal"),
+    "mirror_holder": TileType("Mirror holder (acrylic disc)", "Objects", _mirror_holder,
+                              f"slotted cradle along the diagonal that holds a real mirror upright: a laser-cut acrylic disc, "
+                              f"Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm, pressed in (crush ribs) or glued; its centre is "
+                              f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre. Red lines mark the "
+                              "beam on the mirror's front (reflective) side"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
@@ -2100,6 +2162,11 @@ def validate(p: TileParams) -> None:
         raise ValueError("Colour depth must be at least 0.2 mm and leave at least 1 mm of base below it.")
     if p.base_colour and p.base_colour not in PALETTE:
         raise ValueError(f"Unknown base colour '{p.base_colour}'; choose one of: {', '.join(PALETTE)}.")
+    if p.tile_type == "mirror_holder":
+        c = Ctx(p, 0)
+        if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
+            raise ValueError("The mirror holder's cradle does not fit on this tile: make the tile larger "
+                             "(a square needs at least 35 mm).")
     if not 1 <= p.count <= MAX_COUNT:
         raise ValueError(f"Number of tiles must be between 1 and {MAX_COUNT}.")
 
