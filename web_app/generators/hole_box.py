@@ -35,6 +35,7 @@ def _params(
 	closure: str = Query(..., max_length=8), joint_length: float = Query(...), clearance: float = Query(...),
 	holes: int = Query(...), hole_shape: str = Query(..., max_length=8), hole_size: float = Query(...),
 	hole_circle: float = Query(...), snap_preload: float = Query(DEFAULT.snap_preload),
+	lever_notch: bool = Query(DEFAULT.lever_notch),
 	hole_layout: str = Query(DEFAULT.hole_layout, max_length=8),
 	hole_spacing: float = Query(DEFAULT.hole_spacing), hole_rows: int = Query(DEFAULT.hole_rows),
 	hole_row_spacing: float = Query(DEFAULT.hole_row_spacing), text: str = Query("", max_length=40),
@@ -48,7 +49,7 @@ def _params(
 	if closure == "screws":
 		joint_length, clearance = DEFAULT.joint_length, DEFAULT.clearance
 	if closure != "snap":
-		snap_preload = DEFAULT.snap_preload
+		snap_preload, lever_notch = DEFAULT.snap_preload, DEFAULT.lever_notch
 	if holes == 0:
 		hole_shape, hole_size, hole_layout = DEFAULT.hole_shape, DEFAULT.hole_size, DEFAULT.hole_layout
 	if hole_layout != "circle":
@@ -62,7 +63,7 @@ def _params(
 		text_size, text_depth = DEFAULT.text_size, DEFAULT.text_depth
 	p = BoxParams(shape=shape, width=width, depth=depth, height=height, wall=wall, corner_radius=corner_radius,
 	              closure=closure, joint_length=joint_length, clearance=clearance, snap_preload=snap_preload,
-	              holes=holes, hole_shape=hole_shape,
+	              lever_notch=lever_notch, holes=holes, hole_shape=hole_shape,
 	              hole_size=hole_size, hole_circle=hole_circle, hole_layout=hole_layout, hole_spacing=hole_spacing,
 	              hole_rows=hole_rows, hole_row_spacing=hole_row_spacing, text=text, text_size=text_size,
 	              text_depth=text_depth)

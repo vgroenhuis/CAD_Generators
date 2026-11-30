@@ -20,6 +20,7 @@ const downloadStepBtn = document.getElementById("download-step-btn");
 const assembledInput = document.getElementById("assembled_view");
 const socketsInput = document.getElementById("show_sockets");
 const cutInput = document.getElementById("cut_view");
+const notchInput = document.getElementById("lever_notch");
 const infoEl = document.getElementById("info");
 const statusEl = document.getElementById("status");
 const placeholderEl = document.getElementById("viewer-placeholder");
@@ -97,7 +98,7 @@ function parseNumber(text, negative = false) {
 const WIDTH_LABELS = { round: "Diameter (mm)", square: "Side (mm)", rectangle: "Width (mm)", hexagon: "Across flats (mm)" };
 const HOLE_LABELS = { round: "Diameter (mm)", square: "Side (mm)", hexagon: "Across flats (mm)" };
 const CLOSURE_HINTS = {
-	snap: "A ring under the lid fits into the base; a bead around it clicks into a groove in the base's wall. Lever the lid off at the notch in the rim. The length is the ring's depth; the clearance the gap on each side. The groove sits a little low, so it pulls the lid onto the rim: the preload is how far it presses into the bead (more: tighter, harder to close; 0: just touching).",
+	snap: "A ring under the lid fits into the base; a bead around it clicks into a groove in the base's wall. Lever the lid off at the notch in the rim (or leave the notch out). The length is the ring's depth; the clearance the gap on each side. The groove sits a little low, so it pulls the lid onto the rim: the preload is how far it presses into the bead (more: tighter, harder to close; 0: just touching).",
 	screws: "M3 countersunk self-tapping screws through the lid into posts in the base's corners (3 in a round or hexagonal box, 4 otherwise); the summary gives their longest length.",
 	thread: "The base has a threaded neck, the lid an internal thread (rounded, pitch 3 mm): it screws on. The clearance is the gap on each side between the threads.",
 };
@@ -123,6 +124,7 @@ function updateForm() {
 	inputs.joint_length.disabled = inputs.clearance.disabled = closure === "screws";
 	inputs.snap_preload.disabled = closure !== "snap";
 	document.getElementById("preload_field").style.display = closure === "snap" ? "" : "none";
+	document.getElementById("lever_notch_label").style.display = closure === "snap" ? "" : "none";
 	document.getElementById("closure_hint").textContent = CLOSURE_HINTS[closure];
 	const holes = parseNumber(inputs.holes.value);
 	const layout = layoutInput.value;
@@ -142,7 +144,7 @@ function updateForm() {
 }
 
 function readParams() {
-	const params = { shape: shapeInput.value, closure: closureInput.value, hole_shape: holeShapeInput.value, hole_layout: layoutInput.value, text: textInput.value.trim() };
+	const params = { shape: shapeInput.value, closure: closureInput.value, hole_shape: holeShapeInput.value, hole_layout: layoutInput.value, text: textInput.value.trim(), lever_notch: notchInput.checked };
 	for (const id of NUMBER_FIELDS) {
 		const value = parseNumber(inputs[id].value);
 		if (!Number.isFinite(value)) {
@@ -394,7 +396,7 @@ assembledInput.addEventListener("change", () => {
 });
 downloadBtn.addEventListener("click", () => onDownload("3mf"));
 downloadStepBtn.addEventListener("click", () => onDownload("step"));
-[shapeInput, closureInput, holeShapeInput, layoutInput].forEach((el) => el.addEventListener("change", () => {
+[shapeInput, closureInput, holeShapeInput, layoutInput, notchInput].forEach((el) => el.addEventListener("change", () => {
 	updateForm();
 	presetSelect.value = matchingPreset();
 	onGenerate();
@@ -418,6 +420,7 @@ let defaults = {};
 
 function sameValue(id, value) {
 	const el = document.getElementById(id);
+	if (typeof value === "boolean") return el.type !== "checkbox" || el.checked === value;
 	return typeof value === "number" ? parseNumber(el.value) === value : el.value === String(value);
 }
 
@@ -431,7 +434,8 @@ function matchingPreset() {
 function applyValues(values) {
 	for (const [id, value] of Object.entries(values)) {
 		const el = document.getElementById(id);
-		if (el && el !== presetSelect) el.value = String(value);
+		if (el && el.type === "checkbox") el.checked = Boolean(value);
+		else if (el && el !== presetSelect) el.value = String(value);
 	}
 }
 

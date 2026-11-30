@@ -21,7 +21,8 @@
             (45 degree flanks) clicks into a groove in the base's inner wall. The groove sits
             lower than the bead: with the lid on the rim, its upper flank presses `snap_preload`
             into the bead's, pulling the lid down onto the rim and centring it (no rattle). A
-            notch in the base's rim (at -Y) takes a fingernail or a screwdriver to lever the lid off
+            notch in the base's rim (at -Y, `lever_notch`, on by default) takes a fingernail or a
+            screwdriver to lever the lid off
           - screws: the lid is screwed onto posts in the base's corners (M3 self-tapping
             screws, countersunk heads); 3 posts in a round or hexagonal box, 4 in a square or
             rectangular one
@@ -96,6 +97,7 @@ class BoxParams:
     joint_length: float = 8.0  # the snap plug's depth or the thread's length
     clearance: float = 0.25  # on each side, between the parts that slide or screw together
     snap_preload: float = 0.1  # snap: how far the groove's upper flank presses into the bead
+    lever_notch: bool = True  # snap: a notch in the base's rim to lever the lid off
     holes: int = 3
     hole_shape: str = "round"
     hole_size: float = 8.0  # diameter, side or across flats
@@ -418,8 +420,9 @@ def build_base(p: BoxParams) -> Part:
         # touch, by snap_preload more makes the groove press the lid down onto the rim.
         zc = hb - p.joint_length / 2 - (p.clearance + 0.1) - p.snap_preload
         base = base - _diamond(p, -w, SNAP_BEAD + 0.1, zc)
-        y = outer_size(p)[1] / 2
-        base = base - Pos(0, -y, hb) * Box(NOTCH_WIDTH, 2 * w + 2, 2 * NOTCH_DEPTH)
+        if p.lever_notch:
+            y = outer_size(p)[1] / 2
+            base = base - Pos(0, -y, hb) * Box(NOTCH_WIDTH, 2 * w + 2, 2 * NOTCH_DEPTH)
     else:
         base = base - _prism(outline(p, -w), w, hb + 1)
         posts = [_prism(Pos(x, y) * Circle(POST_DIAMETER / 2), w - 0.01, hb) for x, y in screw_positions(p)]
@@ -547,7 +550,8 @@ def describe(p: BoxParams) -> str:
         inside = p.height - 2 * p.wall
     elif p.closure == "snap":
         text += (f" Snap-in lid: a {p.joint_length:g} mm deep plug with a bead that clicks into a groove; "
-                 f"it presses the lid onto the rim ({p.snap_preload:g} mm preload); lever it off at the notch in the rim.")
+                 f"it presses the lid onto the rim ({p.snap_preload:g} mm preload)"
+                 + ("; lever it off at the notch in the rim." if p.lever_notch else "; no lever notch in the rim."))
         inside = p.height - 2 * p.wall
     else:
         n = len(screw_positions(p))
@@ -588,6 +592,7 @@ def main() -> None:
                  "hole_spacing", "hole_row_spacing"):
         ap.add_argument(f"--{name.replace('_', '-')}", type=float, default=getattr(d, name))
     ap.add_argument("--holes", type=int, default=d.holes)
+    ap.add_argument("--no-lever-notch", dest="lever_notch", action="store_false", help="snap: no notch in the rim")
     ap.add_argument("--text", default=d.text)
     for name in ("text_size", "text_depth"):
         ap.add_argument(f"--{name.replace('_', '-')}", type=float, default=getattr(d, name))
