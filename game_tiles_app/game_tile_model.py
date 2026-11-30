@@ -1788,9 +1788,15 @@ def _laser_housing(c: Ctx) -> Part:
     circuit = Pos((x_back + x_split - 0.2) / 2, 0, zb) * Cylinder(LASER_CIRCUIT[1] / 2, x_back - x_split + 0.2 + 0.01,
                                                                    rotation=(0, 90, 0))
     body = body - (bore - rib) - circuit
-    # The switch's cavity (open to the front above the cradle) and the plate's cutout.
-    body = body - _box(cav_x0, x_split + 0.1, -MX_BELOW / 2, MX_BELOW / 2, floor, plate_bottom)
+    # The switch's cavity (open to the front above the cradle) and the plate's cutout. The
+    # plate's ledge round the cutout is printed over the cavity in two steps: one layer of two
+    # bridges along Y (front and back, wall to wall), then the side ledges bridging along X from
+    # one of those to the other. So the plate is one layer thicker at the front and back (the
+    # switch's clips go on the sides, where it is MX_PLATE thick).
+    bridge = 0.2  # one layer
+    body = body - _box(cav_x0, x_split + 0.1, -MX_BELOW / 2, MX_BELOW / 2, floor, plate_bottom - bridge)
     cx = cav_x0 + MX_BELOW / 2
+    body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_BELOW / 2, MX_BELOW / 2, plate_bottom - bridge - 0.01, plate_bottom)
     body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_CUTOUT / 2, MX_CUTOUT / 2, plate_bottom - 0.1, top_rear + 0.1)
     # The coin cell's slot (open at the top), its contacts and the window to push it out.
     cell_r = COIN_CELL[0] / 2
@@ -2122,7 +2128,7 @@ TILE_TYPES = {
                        "upright steel mirror standing along the diagonal"),
     "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (pressed into a cradle "
-                             f"with a rib in its groove), a CR2032 cell in a slot and a Cherry MX switch on top; the beam "
+                             f"with a rib in its groove), a CR2032 cell in a slot and a Cherry MX switch on top (its clips to the sides, \u00b1Y); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
                              "disc centre. Wire: cell plus to the laser's red lead, its white lead through the switch to "
                              "cell minus"),
