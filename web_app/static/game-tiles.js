@@ -22,6 +22,7 @@ const downloadBtn = document.getElementById("download-btn");
 const downloadStepBtn = document.getElementById("download-step-btn");
 const printerSelect = document.getElementById("printer");
 const PRINTER_KEY = "game-tiles-bambu-printer";
+const TYPE_KEY = "game-tiles-tile-type";  // the last chosen tile type, shown again next time
 
 // The Bambu Lab printers the 3MF can be a Bambu Studio project for; the choice is remembered.
 fetch(`${API}/printers`)
@@ -361,6 +362,12 @@ async function setup() {
 	for (const name of defaults.colours) baseSelect.add(new Option(name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), name));
 	baseSelect.value = defaults.base_colour;
 	typeSelect.value = defaults.tile_type;
+	try {
+		const saved = localStorage.getItem(TYPE_KEY);
+		if (saved && tileTypes.some((t) => t.id === saved)) typeSelect.value = saved;
+	} catch (e) {
+		// storage blocked: the default type
+	}
 	shapeSelect.value = defaults.shape;
 	for (const id of NUMBER_FIELDS) document.getElementById(id).value = String(defaults[id]);
 	// Settings in the address (e.g. from the list of stored tiles) override the defaults.
@@ -416,6 +423,11 @@ function updateTypeFields() {
 }
 
 typeSelect.addEventListener("change", () => {
+	try {
+		localStorage.setItem(TYPE_KEY, typeSelect.value);
+	} catch (e) {
+		// not remembered
+	}
 	for (const id of SURFACE_FIELDS) document.getElementById(id).value = "";  // the new type's own
 	updateSurfacePlaceholders();
 	updateTypeFields();
