@@ -1890,6 +1890,9 @@ def _keycap() -> Part:
     inner_narrow = width - 2 * wall - 2 * h_in * inset
     inner = Pos(0, 0, top) * extrude(Rectangle(inner_narrow, inner_narrow), amount=h_in + 0.01, taper=-taper)
     stem = Pos(0, 0, top - 0.01) * extrude(RectangleRounded(stem_x, stem_y, 0.5), amount=h_in + 0.01)
+    fillet_c = 0.5  # a 45 degree chamfer where the stem meets the cap's top (strength)
+    stem = stem + Pos(0, 0, top - 0.01) * extrude(RectangleRounded(stem_x + 2 * fillet_c, stem_y + 2 * fillet_c, 0.5 + fillet_c),
+                                                  amount=fillet_c + 0.01, taper=45)
     cross = (Pos(0, 0, height - depth) * Box(arm, arm_w, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN))
              + Pos(0, 0, height - depth) * Box(arm_w, arm, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN)))
     return Part((outer - inner + stem - cross).wrapped)
