@@ -6,7 +6,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/game-tiles";
 // Input ids = query parameter names.
-const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance"];
+const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib"];
 const INTEGER_FIELDS = ["count", "seed"];
 // The rough top and the hills: empty means the type's own (sent as -1), shown as the placeholder.
 const SURFACE_FIELDS = ["rough_depth", "rough_size", "hill_height"];
@@ -418,6 +418,7 @@ function updateTypeFields() {
 	const connector = typeSelect.value.startsWith("connector");
 	document.getElementById("tile-row").hidden = connector;
 	document.getElementById("connector-row").hidden = !connector;
+	document.getElementById("mirror-row").hidden = typeSelect.value !== "mirror_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;
 }

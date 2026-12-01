@@ -4,7 +4,7 @@ preview, 3MF and STEP, a thumbnail, and the list of stored tiles (/stored).
 
 All endpoints except /defaults take the tile parameters as query parameters: tile_type,
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
-(and wall and clearance for connectors). The files
+(and wall and clearance for connectors, mirror_rib for the mirror holder). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
 """
@@ -94,6 +94,7 @@ def _params(
 	rough_depth: float = Query(TileParams.rough_depth, ge=-1, le=100),  # negative: the type's own
 	rough_size: float = Query(TileParams.rough_size, ge=-1, le=1000),
 	hill_height: float = Query(TileParams.hill_height, ge=-1, le=100),
+	mirror_rib: float = Query(TileParams.mirror_rib, ge=0, le=100),  # mirror holder only
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -114,8 +115,10 @@ def _params(
 		rough_size = -1.0  # also when there is no rough top to size
 	if hill_height < 0 or hill_height == own_hills[0]:
 		hill_height = -1.0
+	if tile_type != "mirror_holder":
+		mirror_rib = DEFAULT.mirror_rib
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
-				   rough_depth, rough_size, hill_height)
+				   rough_depth, rough_size, hill_height, mirror_rib)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -123,8 +126,12 @@ def _params(
 	return p
 
 
+# Settings added later: left out of the key at their default, so tiles stored before keep theirs.
+LATER_FIELDS = ("mirror_rib",)
+
+
 def _key(p: TileParams) -> tuple:
-	return tuple(vars(p).values())
+	return tuple(v for k, v in vars(p).items() if k not in LATER_FIELDS or v != getattr(DEFAULT, k))
 
 
 def _makers(p: TileParams, bambu: BambuPrinter | None = None) -> dict:

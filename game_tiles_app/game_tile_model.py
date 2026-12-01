@@ -69,6 +69,7 @@ class TileParams:
     rough_depth: float = -1.0  # mm, how far the surface goes up and down
     rough_size: float = -1.0  # mm, the size of the bumps (wavelength)
     hill_height: float = -1.0  # mm, how far the gentle hills go up and down
+    mirror_rib: float = 0.32  # mirror holder only: how far its crush ribs stand out of the slot's walls (0: none, glue the disc)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1686,7 +1687,7 @@ def _mirror(c: Ctx) -> Design:
 MIRROR_DIAMETER = 40.0  # mm, the acrylic disc
 MIRROR_THICKNESS = 3.0  # mm
 MIRROR_GAP = 0.15  # mm on each side of the disc in the slot
-MIRROR_RIB = 0.32  # mm, how far the crush ribs stand out of the slot's walls (they grip the disc: 0.17 mm squeeze each side; 0.25 was loose)
+# The crush ribs' height is a setting (TileParams.mirror_rib): 0.32 mm squeezes the disc 0.17 mm each side (0.25 was loose).
 MIRROR_CRADLE = (38.0, 10.0, 7.0)  # mm: length (along the diagonal), width, height above the tile
 BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre, where a laser should aim
 
@@ -1720,8 +1721,10 @@ def _mirror_holder(c: Ctx) -> Design:
     # Crush ribs: vertical half-round ridges on the slot's walls, two on one side and one on
     # the other, with a pointed top that guides the disc in.
     rib_r = 0.5
-    ribs = [Pos(u, side * (gap + rib_r - MIRROR_RIB), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
-    slot = slot - ribs
+    rib = c.p.mirror_rib
+    if rib > 0:
+        ribs = [Pos(u, side * (gap + rib_r - rib), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
+        slot = slot - ribs
     holder = Pos(0, c.cy, 0) * Rot(0, 0, 45) * Part((cradle - slot).wrapped)
     return Design("dark_grey", [Layer("steel", None, solids=[holder])])
 
@@ -2382,6 +2385,8 @@ def validate(p: TileParams) -> None:
     if p.base_colour and p.base_colour not in PALETTE:
         raise ValueError(f"Unknown base colour '{p.base_colour}'; choose one of: {', '.join(PALETTE)}.")
     if p.tile_type == "mirror_holder":
+        if not 0 <= p.mirror_rib <= 0.9:
+            raise ValueError("Crush ribs must be between 0 (none: glue the disc) and 0.9 mm.")
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
             raise ValueError("The mirror holder's cradle does not fit on this tile: make the tile larger "
@@ -2600,9 +2605,11 @@ def main() -> None:
     ap.add_argument("--wall", type=float, default=1.2, help="connector wall thickness (mm)")
     ap.add_argument("--clearance", type=float, default=0.1, help="connector clearance round the tile (mm)")
     ap.add_argument("--base-colour", default="white", help="colour of the tile's bottom body ('' = the tile's own)")
+    ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
-    p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour)
+    p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
+                   mirror_rib=a.mirror_rib)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")
