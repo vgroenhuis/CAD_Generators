@@ -40,7 +40,7 @@ from cad_common.text import printable_text
 import numpy as np
 from build123d import (
     Align, Axis, Box, Circle, Color, Compound, Cylinder, Kind, Location, Part, Plane, Polygon, Pos, Rectangle, Rot, Sketch, export_step, extrude, mirror,
-    chamfer, fillet, loft, offset, revolve,
+    RectangleRounded, chamfer, fillet, loft, offset, revolve,
 )
 
 log = logging.getLogger("cad_generators.game_tiles")
@@ -1750,7 +1750,7 @@ MX_PLATE_MODEL = 1.0  # mm, the side ledges as modelled: bridges sag, so they pr
 MX_BELOW = 15.6  # mm, room under the plate for the switch's housing and clips
 LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front face)
 KEYCAP = (18.0, 7.0, 1.2, 1.5)  # mm: the keycap's width at the bottom, height, wall, top thickness
-KEYCAP_STEM = (5.6, 4.0, 4.15, 1.35)  # mm: its stem's diameter, socket depth, the cross's arm length and width
+KEYCAP_STEM = (7.4, 5.6, 4.0, 4.15, 1.35)  # mm: its stem (rectangular, X x Y; fits the switch's 7.6 x 5.8 opening), socket depth, the cross's arm length and width
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
 
 
@@ -1872,9 +1872,10 @@ def _laser_cover() -> Part:
 def _keycap() -> Part:
     """A plain Cherry MX keycap (1u), upside down as printed: flat top on the bed (z = 0), the
     skirt and the stem with its cross socket pointing up, so it needs no supports. The sides
-    slope in towards the top; the stem ends level with the skirt."""
+    slope in towards the top; the stem (rectangular, longer along X: more wall at those arm tips)
+    ends level with the skirt."""
     width, height, wall, top = KEYCAP
-    d_stem, depth, arm, arm_w = KEYCAP_STEM
+    stem_x, stem_y, depth, arm, arm_w = KEYCAP_STEM
     taper = 14.0  # degrees, sides from upright
     inset = math.tan(math.radians(taper))
     # Built top up (the bed is the cap's top), so it widens upwards: extrude from the narrow top.
@@ -1888,7 +1889,7 @@ def _keycap() -> Part:
     h_in = height - top
     inner_narrow = width - 2 * wall - 2 * h_in * inset
     inner = Pos(0, 0, top) * extrude(Rectangle(inner_narrow, inner_narrow), amount=h_in + 0.01, taper=-taper)
-    stem = Pos(0, 0, top - 0.01) * Cylinder(d_stem / 2, h_in + 0.01, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    stem = Pos(0, 0, top - 0.01) * extrude(RectangleRounded(stem_x, stem_y, 0.5), amount=h_in + 0.01)
     cross = (Pos(0, 0, height - depth) * Box(arm, arm_w, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN))
              + Pos(0, 0, height - depth) * Box(arm_w, arm, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN)))
     return Part((outer - inner + stem - cross).wrapped)
