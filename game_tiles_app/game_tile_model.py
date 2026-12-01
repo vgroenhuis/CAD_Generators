@@ -1736,8 +1736,8 @@ def _rib(r: float, top: float) -> Part:
 # A real laser: a 6 mm laser module, a CR2032 cell and a Cherry MX switch in a housing (laser_holder).
 LASER_DIAMETER = 6.0  # mm, the brass module
 LASER_LENGTH = 12.2  # mm, the module without its control circuit
-LASER_GROOVE = (8.2, 1.0, 1.5)  # mm: from the front, wide, deep (measured on the module)
-LASER_RIB = (0.7, 1.0)  # mm: the cradle's rib in that groove, thick, deep (the groove is tapered and prints come out thicker)
+LASER_GROOVE = (8.2, 1.0, 0.5)  # mm: from the front, wide, deep (measured on the module)
+LASER_RIB = (0.7, 0.4)  # mm: the cradle's rib in that groove, thick, deep (the groove is tapered and prints come out thicker)
 LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module, room for it (diameter)
 LASER_COVER = (4.6, 0.5)  # mm: the cover's top above the beam axis; gap left to the cradle, closed by the screws (clamping)
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
