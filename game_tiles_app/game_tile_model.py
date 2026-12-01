@@ -1755,9 +1755,10 @@ def _box(x0, x1, y0, y1, z0, z1) -> Part:
 
 
 def _laser_screws() -> list[tuple[float, float]]:
-    """The cover's two M2 screws, one on either side of the module, halfway along the cover."""
-    x = (LASER_FRONT[0] + LASER_HOUSING) / 2
-    return [(x, -6.3), (x, 6.3)]
+    """The cover's four M2 screws, two on either side of the module, near both of its ends (so the
+    cover presses it down evenly along its length and it lies level)."""
+    xs = (LASER_HOUSING - LASER_LENGTH + 1.7, LASER_HOUSING - 2.0)
+    return [(x, y) for x in xs for y in (-6.3, 6.3)]
 
 
 def _laser_bore(r: float) -> Part:
@@ -1776,7 +1777,7 @@ def _laser_housing(c: Ctx) -> Part:
 
     Front block: a half-round cradle up to the beam axis that the laser module lies in, with
     a rib that fits the module's groove, and room for the control circuit behind it; a cover
-    (_laser_cover) screwed on with two M2 screws clamps the module. Under the cradle a tunnel
+    (_laser_cover) screwed on with four M2 screws clamps the module. Under the cradle a tunnel
     runs from the front face into the switch's cavity, to feed the wires straight to the cell's
     contacts. Rear block: the switch's cavity under a plate with the Cherry MX cutout on top,
     open towards the front above the cradle (the module's circuit and wires go in there), and
@@ -1840,7 +1841,7 @@ def _laser_housing(c: Ctx) -> Part:
 def _laser_cover() -> Part:
     """The cover over the cradle, in place (tile coordinates, z = 0 on the tile's top): the
     upper half of the module's bore, LASER_COVER[1] above the cradle so the screws clamp the
-    module, with the two M2 clearance holes."""
+    module, with the four M2 clearance holes."""
     zb = BEAM_HEIGHT
     top, gap = LASER_COVER
     x_split, half_front = LASER_FRONT
@@ -2174,7 +2175,7 @@ TILE_TYPES = {
                        "upright steel mirror standing along the diagonal"),
     "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (in a cradle with a rib in its "
-                             f"groove, clamped by a cover with two M2 x 8-10 mm screws; the cover is printed beside the tile), a tunnel under "
+                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover is printed beside the tile), a tunnel under "
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
                              f"({MX_CUTOUT:g} mm cutout, its clips to the sides, \u00b1Y); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
