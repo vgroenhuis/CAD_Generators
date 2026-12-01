@@ -1686,7 +1686,7 @@ def _mirror(c: Ctx) -> Design:
 MIRROR_DIAMETER = 40.0  # mm, the acrylic disc
 MIRROR_THICKNESS = 3.0  # mm
 MIRROR_GAP = 0.15  # mm on each side of the disc in the slot
-MIRROR_RIB = 0.4  # mm, how far the crush ribs stand out of the slot's walls (they grip the disc: 0.25 mm squeeze each side)
+MIRROR_RIB = 0.32  # mm, how far the crush ribs stand out of the slot's walls (they grip the disc: 0.17 mm squeeze each side; 0.25 was loose)
 MIRROR_CRADLE = (38.0, 10.0, 7.0)  # mm: length (along the diagonal), width, height above the tile
 BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre, where a laser should aim
 
