@@ -1743,8 +1743,9 @@ LASER_COVER = (4.6, 0.5)  # mm: the cover's top above the beam axis; gap left to
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
 LASER_WIRES = (10.0, 11.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor)
 COIN_CELL = (20.0, 3.2)  # mm, CR2032: diameter, thickness
-MX_CUTOUT = 13.9  # mm, the Cherry MX plate cutout (square; 14 is the standard, a bit tighter holds the clips better)
-MX_PLATE = 1.5  # mm, plate thickness (the switch's clips latch under it)
+MX_CUTOUT = 13.84  # mm, the Cherry MX plate cutout (square; 14 is the standard, a bit tighter holds the clips better)
+MX_PLATE = 1.5  # mm, plate thickness the switch's clips latch under (the printed thickness)
+MX_PLATE_MODEL = 1.0  # mm, the side ledges as modelled: bridges sag, so they print thicker
 MX_BELOW = 15.6  # mm, room under the plate for the switch's housing and clips
 LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front face)
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
@@ -1792,8 +1793,8 @@ def _laser_housing(c: Ctx) -> Part:
     floor = 1.2
     x_split, half_front = LASER_FRONT
     cav_x0 = x_split - MX_BELOW
-    plate_bottom = zb + LASER_CIRCUIT[1] / 2 + 5.0  # the switch's housing (5 mm under the plate) clears the circuit
-    top_rear = plate_bottom + MX_PLATE
+    top_rear = zb + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE  # the switch's housing (5 mm under the plate) clears the circuit
+    plate_bottom = top_rear - MX_PLATE_MODEL
     slot_w = COIN_CELL[1] + 0.3
     wall = 1.5
     slot_x1 = cav_x0 - wall
@@ -1819,8 +1820,8 @@ def _laser_housing(c: Ctx) -> Part:
     # The switch's cavity (open to the front above the cradle) and the plate's cutout. The
     # plate's ledge round the cutout is printed over the cavity in two steps: one layer of two
     # bridges along Y (front and back, wall to wall), then the side ledges bridging along X from
-    # one of those to the other. So the plate is one layer thicker at the front and back (the
-    # switch's clips go on the sides, where it is MX_PLATE thick).
+    # one of those to the other. Modelled MX_PLATE_MODEL thick at the sides and one layer more at
+    # the front and back, as the bridges sag and print thicker (about MX_PLATE).
     bridge = 0.2  # one layer
     body = body - _box(cav_x0, x_split + 0.1, -MX_BELOW / 2, MX_BELOW / 2, floor, plate_bottom - bridge)
     cx = cav_x0 + MX_BELOW / 2
@@ -2177,7 +2178,7 @@ TILE_TYPES = {
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (in a cradle with a rib in its "
                              f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover is printed beside the tile), a tunnel under "
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
-                             f"({MX_CUTOUT:g} mm cutout, its clips to the sides, \u00b1Y); the beam "
+                             f"({MX_CUTOUT:g} mm cutout; its plate is modelled {MX_PLATE_MODEL:g} mm thick at the sides and {MX_PLATE_MODEL + 0.2:g} mm at the front and back, as the bridges sag and print thicker); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
                              "disc centre. Wire: cell plus to the laser's red lead, its white lead through the switch to "
                              "cell minus"),
