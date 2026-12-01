@@ -1752,6 +1752,8 @@ LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front
 KEYCAP = (18.0, 7.0, 1.2, 1.5)  # mm: the keycap's width at the bottom, height, wall, top thickness
 KEYCAP_STEM = (7.4, 5.6, 4.0, 4.15, 1.35)  # mm: its stem (rectangular, X x Y; fits the switch's 7.6 x 5.8 opening), socket depth, the cross's arm length and width
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
+LASER_FLOOR = 1.2  # mm, the housing's floor (the switch's cavity, the cell's slot) above the tile's top
+CELL_PLUG = (4.0, 0.2)  # mm: the cell plug's bottom (its ends) above the cell's centre; its crush ribs' interference
 
 
 def _box(x0, x1, y0, y1, z0, z1) -> Part:
@@ -1793,7 +1795,7 @@ def _laser_housing(c: Ctx) -> Part:
     xf = LASER_HOUSING
     zb = BEAM_HEIGHT
     r = LASER_DIAMETER / 2
-    floor = 1.2
+    floor = LASER_FLOOR
     x_split, half_front = LASER_FRONT
     cav_x0 = x_split - MX_BELOW
     top_rear = zb + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE  # the switch's housing (5 mm under the plate) clears the circuit
@@ -1898,21 +1900,47 @@ def _keycap() -> Part:
     return Part((outer - inner + stem - cross).wrapped)
 
 
+def _cell_plug() -> Part:
+    """The plug that keeps the coin cell in its slot (the housing upside down, a bump): pushed
+    into the slot on top of the cell, flush with the housing's top, its round bottom on the
+    cell (pressing it onto its contact wires); two crush ribs at its ends hold it by friction.
+    Pushing the cell up through the back window pushes the plug out. As printed: lying flat
+    (z = 0 on the bed), its length along X, the cell's side towards -Y."""
+    above, interference = CELL_PLUG
+    cell_r = COIN_CELL[0] / 2
+    zc = LASER_FLOOR + cell_r
+    top_rear = BEAM_HEIGHT + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE  # as in _laser_housing
+    height = top_rear - (zc + above)
+    half = cell_r + 0.4 - 0.15  # the slot's half-length, less clearance
+    thick = COIN_CELL[1] + 0.3 - 0.2
+    face = Rectangle(2 * half, height, align=(Align.CENTER, Align.MIN)) - Pos(0, -above) * Circle(cell_r)
+    plug = extrude(face, amount=thick)
+    rib_len = height - 1.0  # from the top down, leaving a lead-in at the bottom
+    for sx in (-1, 1):
+        x = sx * (half + (0.15 + interference) / 2)
+        plug = plug + Pos(x, height - rib_len / 2, thick / 2) * Box(0.15 + interference + 0.02, rib_len, 1.0)
+    return Part(plug.wrapped)
+
+
 def _laser_holder(c: Ctx) -> Design:
     """A housing for a real laser module (LASER_DIAMETER x LASER_LENGTH, with a control circuit
     and wires behind it), a CR2032 cell and a Cherry MX switch on top: pressing the switch
     lights the laser. The beam leaves the housing's front face along +X on the tile's centre
     line, BEAM_HEIGHT above the top (the height of a mirror holder's disc centre). The cover
     that clamps the module and a
-    keycap for the switch are printed beside the tile (+Y), upside down (flat top on the bed)."""
+    keycap for the switch are printed beside the tile (+Y), upside down (flat top on the bed);
+    the plug that keeps the cell in (_cell_plug) on the other side (-Y), lying flat."""
     zb = BEAM_HEIGHT
     top, _ = LASER_COVER
     y_edge = float(outline_points(c.p)[:, 1].max())
     loose = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0) * _laser_cover()
     y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
     cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
+    y_low = float(outline_points(c.p)[:, 1].min())
+    cell_plug = _cell_plug()
+    plug = Pos(0, y_low - GRID_SPACING - cell_plug.bounding_box().max.Y, 0) * cell_plug
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                  loose=[("steel", Part(loose.wrapped)), ("red", Part(cap.wrapped))])
+                  loose=[("steel", Part(loose.wrapped)), ("red", Part(cap.wrapped)), ("steel", Part(plug.wrapped))])
 
 
 def _laser_housing_corners(c: Ctx) -> np.ndarray:
@@ -2225,7 +2253,7 @@ TILE_TYPES = {
                        "upright steel mirror standing along the diagonal"),
     "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (in a cradle with a rib in its "
-                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover and a red keycap are printed beside the tile), a tunnel under "
+                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover, a red keycap and a plug that keeps the cell in are printed beside the tile), a tunnel under "
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
                              f"({MX_CUTOUT:g} mm cutout; its plate is modelled {MX_PLATE_MODEL:g} mm thick at the sides and {MX_PLATE_MODEL + 0.2:g} mm at the front and back, as the bridges sag and print thicker); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
@@ -2496,7 +2524,7 @@ def _layout(p: TileParams) -> list[tuple[float, float]]:
     pts = outline_points(p)
     w, h = float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1]))
     if p.tile_type == "laser_holder":  # its cover beside each tile (+Y)
-        h += GRID_SPACING + 2 * LASER_FRONT[1]
+        h += GRID_SPACING + 2 * LASER_FRONT[1] + GRID_SPACING + 16.0  # and the cell's plug (-Y)
     n = 1
     while n * n < p.count:
         n += 1
