@@ -1742,6 +1742,7 @@ LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module
 LASER_COVER = (4.6, 0.5)  # mm: the cover's top above the beam axis; gap left to the cradle, closed by the screws (clamping)
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
 LASER_WIRES = (10.0, 11.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor)
+LASER_FUNNEL = (7.0, 6.0)  # mm: the funnels to the cell's contact holes, mouth (diagonal), length
 COIN_CELL = (20.0, 3.2)  # mm, CR2032: diameter, thickness
 MX_CUTOUT = 13.84  # mm, the Cherry MX plate cutout (square; 14 is the standard, a bit tighter holds the clips better)
 MX_PLATE = 1.5  # mm, plate thickness the switch's clips latch under (the printed thickness)
@@ -1829,6 +1830,20 @@ def _laser_housing(c: Ctx) -> Part:
     cx = cav_x0 + MX_BELOW / 2
     body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_BELOW / 2, MX_BELOW / 2, plate_bottom - bridge - 0.01, plate_bottom)
     body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_CUTOUT / 2, MX_CUTOUT / 2, plate_bottom - 0.1, top_rear + 0.1)
+    # A block on the cavity's floor in front of the cell's wall, with a funnel to each contact hole
+    # (diamond-shaped, 45 degree faces, so they print without support), in line with the wire
+    # tunnel under the laser: a wire pushed in from the front finds its hole.
+    mouth, funnel_len = LASER_FUNNEL
+    zc = floor + COIN_CELL[0] / 2
+    body = body + _box(cav_x0 - 0.01, cav_x0 + funnel_len, -mouth / 2 - 1.0, mouth / 2 + 1.0, floor - 0.01, zc + mouth / 2 + 1.0)
+
+    def funnel(z: float, small: float) -> Part:
+        ends = [Pos(x, 0, z) * (Plane.YZ * Rot(0, 0, 45) * Rectangle(d / math.sqrt(2), d / math.sqrt(2)))
+                for x, d in ((cav_x0 - 0.01, small), (cav_x0 + funnel_len + 0.01, mouth))]
+        return Part(loft(ends).wrapped)
+
+    funnels = [funnel(zc, 1.8),
+               funnel(floor + 0.7, 2.2) & _box(cav_x0 - 1, cav_x0 + funnel_len + 1, -mouth, mouth, floor, floor + mouth)]
     # The coin cell's slot (open at the top), its contacts and the window to push it out.
     cell_r = COIN_CELL[0] / 2
     body = body - _box(slot_x0, slot_x1, -cell_r - 0.4, cell_r + 0.4, floor, top_rear + 0.1)
@@ -1838,7 +1853,7 @@ def _laser_housing(c: Ctx) -> Part:
     plus_tunnel = _box(slot_x1 - 0.1, cav_x0 + 0.1, -0.7, 0.7, floor - 0.01, floor + 1.4)
     plus_groove = _box(slot_x0, slot_x1, -0.5, 0.5, floor - 0.3, floor + 0.01)
     window = _box(-xf - 0.1, slot_x0 + 0.01, -6.0, 6.0, floor + 4.0, floor + COIN_CELL[0] - 2.0)
-    return Part((body - [minus_hole, minus_groove, plus_tunnel, plus_groove, window]).wrapped)
+    return Part((body - [minus_hole, minus_groove, plus_tunnel, plus_groove, window] - funnels).wrapped)
 
 
 def _laser_cover() -> Part:
