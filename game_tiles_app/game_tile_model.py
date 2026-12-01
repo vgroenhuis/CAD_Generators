@@ -40,7 +40,7 @@ from cad_common.text import printable_text
 import numpy as np
 from build123d import (
     Align, Axis, Box, Circle, Color, Compound, Cylinder, Kind, Location, Part, Plane, Polygon, Pos, Rectangle, Rot, Sketch, export_step, extrude, mirror,
-    loft, offset, revolve,
+    chamfer, fillet, loft, offset, revolve,
 )
 
 log = logging.getLogger("cad_generators.game_tiles")
@@ -1748,6 +1748,8 @@ MX_PLATE = 1.5  # mm, plate thickness the switch's clips latch under (the printe
 MX_PLATE_MODEL = 1.0  # mm, the side ledges as modelled: bridges sag, so they print thicker
 MX_BELOW = 15.6  # mm, room under the plate for the switch's housing and clips
 LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front face)
+KEYCAP = (18.0, 7.0, 1.2, 1.5)  # mm: the keycap's width at the bottom, height, wall, top thickness
+KEYCAP_STEM = (5.6, 4.0, 4.15, 1.35)  # mm: its stem's diameter, socket depth, the cross's arm length and width
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
 
 
@@ -1852,18 +1854,46 @@ def _laser_cover() -> Part:
     return Part(cover.wrapped)
 
 
+def _keycap() -> Part:
+    """A plain Cherry MX keycap (1u), upside down as printed: flat top on the bed (z = 0), the
+    skirt and the stem with its cross socket pointing up, so it needs no supports. The sides
+    slope in towards the top; the stem ends level with the skirt."""
+    width, height, wall, top = KEYCAP
+    d_stem, depth, arm, arm_w = KEYCAP_STEM
+    taper = 14.0  # degrees, sides from upright
+    inset = math.tan(math.radians(taper))
+    # Built top up (the bed is the cap's top), so it widens upwards: extrude from the narrow top.
+    narrow = width - 2 * height * inset
+    outer = extrude(Rectangle(narrow, narrow), amount=height, taper=-taper)
+    try:
+        outer = chamfer(outer.edges().group_by(Axis.Z)[0], 0.4)  # the cap's top edge (on the bed)
+        outer = fillet(outer.edges().filter_by(lambda e: abs(e.tangent_at(0.5).Z) > 0.5), 1.0)
+    except Exception:
+        pass
+    h_in = height - top
+    inner_narrow = width - 2 * wall - 2 * h_in * inset
+    inner = Pos(0, 0, top) * extrude(Rectangle(inner_narrow, inner_narrow), amount=h_in + 0.01, taper=-taper)
+    stem = Pos(0, 0, top - 0.01) * Cylinder(d_stem / 2, h_in + 0.01, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    cross = (Pos(0, 0, height - depth) * Box(arm, arm_w, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+             + Pos(0, 0, height - depth) * Box(arm_w, arm, depth + 0.1, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+    return Part((outer - inner + stem - cross).wrapped)
+
+
 def _laser_holder(c: Ctx) -> Design:
     """A housing for a real laser module (LASER_DIAMETER x LASER_LENGTH, with a control circuit
     and wires behind it), a CR2032 cell and a Cherry MX switch on top: pressing the switch
     lights the laser. The beam leaves the housing's front face along +X on the tile's centre
     line, BEAM_HEIGHT above the top (the height of a mirror holder's disc centre). The cover
-    that clamps the module is printed beside the tile (+Y), upside down (flat top on the bed)."""
+    that clamps the module and a
+    keycap for the switch are printed beside the tile (+Y), upside down (flat top on the bed)."""
     zb = BEAM_HEIGHT
     top, _ = LASER_COVER
     y_edge = float(outline_points(c.p)[:, 1].max())
     loose = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0) * _laser_cover()
+    y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
+    cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                  loose=[("steel", Part(loose.wrapped))])
+                  loose=[("steel", Part(loose.wrapped)), ("red", Part(cap.wrapped))])
 
 
 def _laser_housing_corners(c: Ctx) -> np.ndarray:
@@ -2176,7 +2206,7 @@ TILE_TYPES = {
                        "upright steel mirror standing along the diagonal"),
     "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (in a cradle with a rib in its "
-                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover is printed beside the tile), a tunnel under "
+                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover and a red keycap are printed beside the tile), a tunnel under "
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
                              f"({MX_CUTOUT:g} mm cutout; its plate is modelled {MX_PLATE_MODEL:g} mm thick at the sides and {MX_PLATE_MODEL + 0.2:g} mm at the front and back, as the bridges sag and print thicker); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
