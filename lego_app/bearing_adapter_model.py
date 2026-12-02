@@ -18,7 +18,7 @@
     Printed flat as laid out: the beam with its lip face down (the pocket opens upward), the
     adapter standing on its shoulder, the washer flat. No supports.
 
-    Can also be run standalone:  python lego_app/bearing_adapter_model.py --holes 2 --out beam.step
+    Can also be run standalone:  python lego_app/bearing_adapter_model.py --holes-left 2 --holes-right 3 --out beam.step
 """
 
 from __future__ import annotations
@@ -44,7 +44,8 @@ SHOULDER = 1.65  # how far the adapter's shoulder stands out of the bearing's bo
 
 @dataclass
 class BearingParams:
-    holes: int = 2  # pin holes on either side of the bearing
+    holes_left: int = 2  # pin holes on the left (-X) of the bearing
+    holes_right: int = 2  # and on the right (+X)
     bearing_od: float = 12.7  # R188 (1/4 x 1/2 x 3/16 inch)
     bearing_id: float = 6.35
     bearing_width: float = 4.762
@@ -56,7 +57,7 @@ class BearingParams:
 
 
 def validate(p: BearingParams) -> None:
-    if not 0 <= p.holes <= 8:
+    if not (0 <= p.holes_left <= 8 and 0 <= p.holes_right <= 8):
         raise ValueError("Pin holes on each side must be between 0 and 8.")
     if not 2.0 <= p.bearing_id < p.bearing_od - 2.0:
         raise ValueError("The bearing's bore must be at least 2 mm and at least 2 mm smaller than its outside diameter.")
@@ -85,8 +86,7 @@ def _first_hole(p: BearingParams) -> int:
 
 def hole_positions(p: BearingParams) -> list[float]:
     k0 = _first_hole(p)
-    xs = [(k0 + i) * PITCH for i in range(p.holes)]
-    return sorted([-x for x in xs] + xs)
+    return [-(k0 + i) * PITCH for i in reversed(range(p.holes_left))] + [(k0 + i) * PITCH for i in range(p.holes_right)]
 
 
 def build_beam(p: BearingParams) -> Part:
@@ -95,8 +95,11 @@ def build_beam(p: BearingParams) -> Part:
     r_mid = (p.bearing_od + p.seat_fit) / 2 + SEAT_WALL
     outline: Sketch = Circle(r_mid)
     if xs:
-        end = max(xs)
-        outline = outline + Rectangle(2 * end, WIDTH) + Pos(-end, 0) * Circle(WIDTH / 2) + Pos(end, 0) * Circle(WIDTH / 2)
+        x0, x1 = min(min(xs), 0.0), max(max(xs), 0.0)  # the bar, from the outermost hole on either side
+        outline = outline + Pos((x0 + x1) / 2, 0) * Rectangle(x1 - x0, WIDTH)
+        for x in (x0, x1):
+            if x:
+                outline = outline + Pos(x, 0) * Circle(WIDTH / 2)
         # Round the inside corners where the bar meets the middle.
         corners = [v for v in outline.vertices() if abs(abs(v.Y) - WIDTH / 2) < 1e-6 and abs(v.X) < r_mid + 1e-6]
         if corners:
@@ -177,9 +180,11 @@ def build_assembled(p: BearingParams) -> Compound:
 
 def describe(p: BearingParams) -> str:
     xs = hole_positions(p)
-    length = 2 * max(xs) + WIDTH if xs else (p.bearing_od + p.seat_fit) + 2 * SEAT_WALL
-    holes = (f"{len(xs)} pin holes, {len(xs) // 2} on either side starting {_first_hole(p) * PITCH:g} mm from the bearing "
-             f"(the grid positions nearer to it are left out)" if xs else "no pin holes")
+    r_mid = (p.bearing_od + p.seat_fit) / 2 + SEAT_WALL
+    length = max(max(xs, default=0) + WIDTH / 2, r_mid) + max(-min(xs, default=0) + WIDTH / 2, r_mid)
+    holes = (f"{p.holes_left} pin hole{'s' if p.holes_left != 1 else ''} on the left and {p.holes_right} on the right, "
+             f"starting {_first_hole(p) * PITCH:g} mm from the bearing (the grid positions nearer to it are left out)"
+             if xs else "no pin holes")
     return (f"Beam {length:g} mm long, {THICKNESS:g} mm thick, with {holes}. Bearing {p.bearing_id:g} x {p.bearing_od:g} x "
             f"{p.bearing_width:g} mm in a {p.bearing_od + p.seat_fit:g} mm pocket (lip {p.bearing_od + p.seat_fit - 2 * LIP:g} mm); "
             f"hub adapter {p.bearing_id + p.hub_fit:g} mm, its shoulder and the washer {shoulder_diameter(p):g} mm, "
@@ -190,7 +195,8 @@ def describe(p: BearingParams) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Lego Technic bearing beam (STEP)")
     d = BearingParams()
-    ap.add_argument("--holes", type=int, default=d.holes)
+    ap.add_argument("--holes-left", type=int, default=d.holes_left)
+    ap.add_argument("--holes-right", type=int, default=d.holes_right)
     ap.add_argument("--bearing-od", type=float, default=d.bearing_od)
     ap.add_argument("--bearing-id", type=float, default=d.bearing_id)
     ap.add_argument("--bearing-width", type=float, default=d.bearing_width)
@@ -201,7 +207,7 @@ def main() -> None:
     ap.add_argument("--spacer", type=float, default=d.spacer)
     ap.add_argument("--out", default="lego_bearing_beam.step")
     a = ap.parse_args()
-    p = BearingParams(a.holes, a.bearing_od, a.bearing_id, a.bearing_width, a.seat_fit, a.hub_fit, a.pin_clearance,
+    p = BearingParams(a.holes_left, a.holes_right, a.bearing_od, a.bearing_id, a.bearing_width, a.seat_fit, a.hub_fit, a.pin_clearance,
                       a.axle_clearance, a.spacer)
     export_step(build_bearing_beam(p), a.out)
     print(describe(p))

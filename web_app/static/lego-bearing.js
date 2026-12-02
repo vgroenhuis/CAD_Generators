@@ -6,8 +6,9 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/lego-bearing";
-const FIELDS = ["holes", "bearing_id", "bearing_od", "bearing_width", "seat_fit", "hub_fit", "pin_clearance", "axle_clearance", "spacer"];
-const INTEGER_FIELDS = ["holes"];
+const FIELDS = ["bearing_id", "bearing_od", "bearing_width", "seat_fit", "hub_fit", "pin_clearance", "axle_clearance", "spacer"];
+const INTEGER_FIELDS = [];
+const holesInput = document.getElementById("holes");
 const SIGNED_FIELDS = ["seat_fit", "hub_fit", "pin_clearance", "axle_clearance"];  // may be negative
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
@@ -85,8 +86,15 @@ function parseNumber(text, signed) {
 	return re.test(t) ? parseFloat(t) : NaN;
 }
 
+// "3,0": 3 on the left, 0 on the right; "2": 2 on both sides.
+function readHoles() {
+	const m = holesInput.value.trim().match(/^(\d+)\s*(?:[,;\s]\s*(\d+))?$/);
+	if (!m) throw new Error("Pin holes: give the number on the left and on the right, e.g. 3,0 (or one number for both sides).");
+	return { holes_left: Number(m[1]), holes_right: Number(m[2] ?? m[1]) };
+}
+
 function readParams() {
-	const params = {};
+	const params = readHoles();
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
 		const label = document.querySelector(`label[for="${id}"]`).textContent;
@@ -209,11 +217,16 @@ for (const id of FIELDS) {
 		if (e.key === "Enter") onGenerate();
 	});
 }
+holesInput.addEventListener("keydown", (e) => {
+	if (e.key === "Enter") onGenerate();
+});
 
 // Start from the server's defaults (the model's); settings in the address override them.
 loadDefaults(API)
-	.then(() => {
+	.then((defaults) => {
 		const fromUrl = new URLSearchParams(location.search);
+		const side = (key) => (/^\d+$/.test(fromUrl.get(key) ?? "") ? fromUrl.get(key) : String(defaults[key]));
+		holesInput.value = `${side("holes_left")},${side("holes_right")}`;
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);
 		}

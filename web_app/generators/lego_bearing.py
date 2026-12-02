@@ -25,13 +25,14 @@ FILES = {
 
 
 def _params(
-	holes: int = Query(DEFAULT.holes), bearing_od: float = Query(DEFAULT.bearing_od),
+	holes_left: int = Query(DEFAULT.holes_left), holes_right: int = Query(DEFAULT.holes_right),
+	bearing_od: float = Query(DEFAULT.bearing_od),
 	bearing_id: float = Query(DEFAULT.bearing_id), bearing_width: float = Query(DEFAULT.bearing_width),
 	seat_fit: float = Query(DEFAULT.seat_fit), hub_fit: float = Query(DEFAULT.hub_fit),
 	pin_clearance: float = Query(DEFAULT.pin_clearance), axle_clearance: float = Query(DEFAULT.axle_clearance),
 	spacer: float = Query(DEFAULT.spacer),
 ) -> BearingParams:
-	p = BearingParams(holes=holes, bearing_od=bearing_od, bearing_id=bearing_id, bearing_width=bearing_width,
+	p = BearingParams(holes_left=holes_left, holes_right=holes_right, bearing_od=bearing_od, bearing_id=bearing_id, bearing_width=bearing_width,
 	                  seat_fit=seat_fit, hub_fit=hub_fit, pin_clearance=pin_clearance, axle_clearance=axle_clearance,
 	                  spacer=spacer)
 	try:
@@ -53,7 +54,7 @@ def _file(p: BearingParams, kind: str) -> bytes:
 
 
 def _filename(p: BearingParams, ext: str) -> str:
-	return f"lego_bearing_beam_{p.bearing_id:g}x{p.bearing_od:g}x{p.bearing_width:g}_{2 * p.holes}holes.{ext}"
+	return f"lego_bearing_beam_{p.bearing_id:g}x{p.bearing_od:g}x{p.bearing_width:g}_{p.holes_left}+{p.holes_right}holes.{ext}"
 
 
 def warm() -> None:
