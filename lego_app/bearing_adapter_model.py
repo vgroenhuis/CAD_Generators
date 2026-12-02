@@ -33,8 +33,8 @@ from build123d import (
 # Lego Technic dimensions (mm).
 PITCH = 8.0  # hole spacing
 THICKNESS = 7.8  # a liftarm's thickness along its holes
-WIDTH = 8.0  # the beam's width (its rounded ends: WIDTH / 2 radius); a Lego liftarm is 7.2, but then the walls
-# beside the counterbores are 0.45 mm, too thin to print: at 8.0 they are 0.85 (two lines)
+WIDTH = 7.8  # the beam's width (its rounded ends: WIDTH / 2 radius): 8 mm grid, less 0.2 clearance to the next part;
+# walls of 0.75 mm beside the counterbores
 PIN_HOLE = 4.8  # pin hole diameter
 COUNTERBORE = (6.2, 0.8)  # the pin hole's recess in both faces: diameter, depth
 AXLE = (4.8, 1.8)  # the axle's cross: across, arm width
