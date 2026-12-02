@@ -4,7 +4,7 @@
     ring on a Technic axle. For an ultra-low-friction axle, e.g. a cart.
 
     Three parts, printed as laid out:
-      - the beam: a studless Technic liftarm (THICKNESS thick along its holes, WIDTH wide) whose
+      - the beam: like a studless Technic liftarm (THICKNESS thick along its holes, WIDTH wide) whose
         middle swells round the bearing. Pin holes on the 8 mm grid on either side; the first
         two grid positions next to the bearing are left out, as their holes would cut into the
         bearing's seat. The bearing is pressed into a pocket from one face, against a lip on
@@ -33,7 +33,8 @@ from build123d import (
 # Lego Technic dimensions (mm).
 PITCH = 8.0  # hole spacing
 THICKNESS = 7.8  # a liftarm's thickness along its holes
-WIDTH = 7.2  # a liftarm's width (its rounded ends: WIDTH / 2 radius)
+WIDTH = 8.0  # the beam's width (its rounded ends: WIDTH / 2 radius); a Lego liftarm is 7.2, but then the walls
+# beside the counterbores are 0.45 mm, too thin to print: at 8.0 they are 0.85 (two lines)
 PIN_HOLE = 4.8  # pin hole diameter
 COUNTERBORE = (6.2, 0.8)  # the pin hole's recess in both faces: diameter, depth
 AXLE = (4.8, 1.8)  # the axle's cross: across, arm width
