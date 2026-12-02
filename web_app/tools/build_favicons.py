@@ -29,7 +29,7 @@ from pathlib import Path
 from PIL import Image
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
-OVERVIEW_PAGES = ["index.html", "pneumatic.html"]  # the first card for a page sets its icon
+OVERVIEW_PAGES = ["index.html", "pneumatic.html", "lego.html"]  # the first card for a page sets its icon
 ICONS = STATIC / "icons"
 TILE = "#1a1d21"  # page background
 ACCENT = "#5a8cd2"
