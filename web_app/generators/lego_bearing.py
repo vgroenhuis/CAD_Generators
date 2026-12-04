@@ -9,13 +9,14 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from lego_app.bearing_adapter_model import BearingParams, build_bearing_beam, describe, validate
+from lego_app.bearing_adapter_model import BearingParams, build_assembled, build_bearing_beam, describe, validate
 from web_app.exports import download_response, glb_bytes, glb_response, step_bytes, threemf_bytes
 from web_app.model_cache import ModelCache, warm as warm_entry
 
 router = APIRouter()
 
 cache = ModelCache("lego_bearing", build_bearing_beam, size=8)
+assembled_cache = ModelCache("lego_bearing_assembled", lambda pc: build_assembled(*pc), size=4)  # for the preview only
 DEFAULT = BearingParams()  # the model's defaults; the page loads them from /defaults
 FILES = {
 	"glb": lambda part: glb_bytes(part, linear_deflection=0.01, angular_deflection=0.1),
@@ -75,6 +76,13 @@ def info_route(p: BearingParams = Depends(_params)) -> dict:
 @router.get("/preview.glb")
 def preview_glb(p: BearingParams = Depends(_params)):
 	return glb_response(_file(p, "glb"))
+
+
+@router.get("/assembled.glb")
+def assembled_glb(p: BearingParams = Depends(_params), cut: bool = Query(False)):
+	"""The parts in place, with the bearing, cut in half if `cut` (preview only: the files hold
+	the print layout)."""
+	return glb_response(assembled_cache.file(_key(p) + (cut,), (p, cut), "glb", FILES["glb"]))
 
 
 @router.get("/export.3mf")

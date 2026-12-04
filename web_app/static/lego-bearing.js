@@ -9,6 +9,8 @@ const API = "api/lego-bearing";
 const FIELDS = ["bearing_id", "bearing_od", "bearing_width", "seat_fit", "hub_fit", "pin_clearance", "axle_clearance", "spacer"];
 const INTEGER_FIELDS = [];
 const holesInput = document.getElementById("holes");
+const assembledBox = document.getElementById("assembled");
+const cutBox = document.getElementById("cut");
 const SIGNED_FIELDS = ["seat_fit", "hub_fit", "pin_clearance", "axle_clearance"];  // may be negative
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
@@ -128,10 +130,11 @@ const gltfLoader = new GLTFLoader();
 canvas.title = "Drag to rotate, scroll to zoom, double-click to fit the model in view.";
 canvas.addEventListener("dblclick", () => currentModel && fitCameraToObject(currentModel));
 
-// The beam in blue, the adapter and washer (the parts on the axle) in grey.
+// The beam in blue, the adapter and washer (the parts on the axle) in grey, the bearing steel.
 function partColour(object) {
 	for (let o = object; o; o = o.parent) {
-		if (/adapter|washer/i.test(o.name || "")) return 0xb8bcc2;
+		if (/^bearing/i.test(o.name || "")) return 0xe2e5e8;
+		if (/adapter|washer/i.test(o.name || "")) return 0x7d838b;
 		if (/beam/i.test(o.name || "")) return 0x5a8cd2;
 	}
 	return 0x5a8cd2;
@@ -159,7 +162,9 @@ async function onGenerate() {
 			return;
 		}
 		summaryEl.textContent = (await info.json()).summary;
-		const response = await fetchWithProgress(`${API}/preview.glb?${query}`, setStatus);
+		const assembled = assembledBox.checked;
+		const url = assembled ? `${API}/assembled.glb?${query}&cut=${cutBox.checked}` : `${API}/preview.glb?${query}`;
+		const response = await fetchWithProgress(url, setStatus);
 		if (!response.ok) {
 			setStatus(await friendlyErrorMessage(response), true);
 			return;
@@ -171,7 +176,9 @@ async function onGenerate() {
 		currentModel = gltf.scene;
 		currentModel.traverse((child) => {
 			if (child.isMesh) {
-				child.material = new THREE.MeshStandardMaterial({ color: partColour(child), metalness: 0.1, roughness: 0.5 });
+				const colour = partColour(child);
+				const steel = colour === 0xe2e5e8;
+				child.material = new THREE.MeshStandardMaterial({ color: colour, metalness: steel ? 0.5 : 0.1, roughness: steel ? 0.3 : 0.5 });
 			}
 		});
 		// Z up in the model, Y up in three.js.
@@ -184,7 +191,8 @@ async function onGenerate() {
 		placeholderEl.style.display = "none";
 		downloadBtn.disabled = false;
 		downloadStepBtn.disabled = false;
-		setStatus("Ready. The parts are laid out as printed: beam lip face down, adapter on its shoulder, washer flat.");
+		setStatus(assembled ? "Ready. Assembled, with the bearing (the downloads hold the parts laid out for printing)."
+			: "Ready. The parts are laid out as printed: beam lip face down, adapter on its shoulder, washer flat.");
 	} catch (exc) {
 		setStatus(`Failed to load preview: ${exc.message || exc}`, true);
 	} finally {
@@ -217,6 +225,15 @@ for (const id of FIELDS) {
 		if (e.key === "Enter") onGenerate();
 	});
 }
+function updateCut() {
+	cutBox.closest("label").hidden = !assembledBox.checked;
+}
+assembledBox.addEventListener("change", () => {
+	updateCut();
+	onGenerate();
+});
+cutBox.addEventListener("change", onGenerate);
+updateCut();
 holesInput.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") onGenerate();
 });

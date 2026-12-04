@@ -171,12 +171,34 @@ def build_bearing_beam(p: BearingParams) -> Compound:
     return Compound(children=children, label="lego_bearing_beam")
 
 
-def build_assembled(p: BearingParams) -> Compound:
-    """The beam with the adapter and the washer in place (no bearing), for a check."""
-    beam = build_beam(p)
-    adapter = Pos(0, 0, -p.spacer) * build_adapter(p)
-    washer = Pos(0, 0, THICKNESS) * build_washer(p)
-    return Compound(children=[beam, Part(adapter.wrapped), Part(washer.wrapped)])
+def build_bearing(p: BearingParams) -> Part:
+    """The ball bearing (bought, for the assembled view): an outer and an inner ring with a
+    shield between them, sunk a little, standing on the XY plane."""
+    od, bore, w = p.bearing_od, p.bearing_id, p.bearing_width
+    ring = (od - bore) / 2 * 0.28  # each ring's wall
+    outer = Cylinder(od / 2, w, align=(Align.CENTER, Align.CENTER, Align.MIN)) - Cylinder(od / 2 - ring, 3 * w)
+    inner = Cylinder(bore / 2 + ring, w, align=(Align.CENTER, Align.CENTER, Align.MIN)) - Cylinder(bore / 2, 3 * w)
+    shield = Pos(0, 0, 0.3) * (Cylinder(od / 2 - ring, w - 0.6, align=(Align.CENTER, Align.CENTER, Align.MIN))
+                               - Cylinder(bore / 2 + ring, 3 * w))
+    return Part((outer + inner + shield).wrapped)
+
+
+def build_assembled(p: BearingParams, cut: bool = False) -> Compound:
+    """The beam (lip face down) with the bearing, the adapter and the washer in place, one body
+    each (labelled), for the preview; cut: only the half at +Y (cut along the beam's axis), to
+    see inside."""
+    validate(p)
+    parts = ((build_beam(p), "beam"),
+             (Pos(0, 0, THICKNESS - p.bearing_width) * build_bearing(p), "bearing"),  # flush with the open face, on the lip
+             (Pos(0, 0, -p.spacer) * build_adapter(p), "hub_adapter"),
+             (Pos(0, 0, THICKNESS) * build_washer(p), "washer"))
+    children = []
+    keep = Pos(0, 500, 0) * Box(1000, 1000, 1000)
+    for part, label in parts:
+        part = Part((part & keep).wrapped) if cut else Part(part.wrapped)
+        part.label = label
+        children.append(part)
+    return Compound(children=children, label="lego_bearing_assembled")
 
 
 def describe(p: BearingParams) -> str:

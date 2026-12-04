@@ -21,6 +21,9 @@
 	.controls h3 { font-size: 13px; margin: 20px 0 0 0; color: #8fb4e8; font-weight: 600; }
 	.controls .row { display: flex; gap: 8px; }
 	.controls .row > div { flex: 1; min-width: 0; }
+	.controls .check { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: #e8e8e8; }
+	.controls .check input { width: auto; margin: 0; }
+	.controls .check[hidden] { display: none; }
 	.controls .hint { font-size: 12px; color: #8a8f95; margin-top: 6px; }
 	#summary { margin-top: 14px; font-size: 12px; color: #c0c4c9; line-height: 1.45; }
 	.controls input { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 4px; background: #2a2e33; border: 1px solid #3a3f45; color: #e8e8e8; border-radius: 4px; }
@@ -86,6 +89,8 @@
 				<input type="text" inputmode="decimal" autocomplete="off" id="spacer" title="How far the adapter's shoulder and the washer stand out of the beam's faces, so parts on the axle don't rub the beam."></div>
 				<div></div>
 			</div>
+			<label class="check" title="The parts in place with the bearing (preview only: the downloads hold the parts laid out for printing)"><input type="checkbox" id="assembled"> Show assembled, with the bearing</label>
+			<label class="check" title="Cut the assembly in half along the beam, to see the bearing in its seat and the adapter in the bearing"><input type="checkbox" id="cut" checked> Cut in half</label>
 			<p class="hint">Press the bearing into the pocket from the open face, then the adapter's sleeve into the bearing from the other side; put the washer on the open face.</p>
 
 			<button id="generate-btn">Generate</button>
