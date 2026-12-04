@@ -9,9 +9,9 @@
       - inner walls `inner_wall` thick between the bins; columns along X (the width), rows along
         Y (the depth), all bins the same size;
       - optionally a thumb cut, centred in the front wall (-Y), `thumb_width` wide and
-        `thumb_depth` deep from the top, with a round bottom. With an even number of columns an
-        inner wall meets the front wall there: it is cut down to the notch's bottom for half the
-        notch's width behind it and rises back to the top at 45 degrees (a chamfer).
+        `thumb_depth` deep from the top, with a round bottom. Inner walls it reaches (with an
+        even number of columns, the middle one) are cut down to the notch's height for half the
+        notch's width behind the front wall and rise back to the top at 45 degrees (a chamfer).
 
     Can also be run standalone:  python bin_box_app/bin_box_model.py --columns 4 --rows 3 --out bins.step
 """
@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass
 
 from build123d import Compound, Part, Plane, Polygon, Pos, RectangleRounded, Rectangle, export_step, extrude
@@ -89,22 +90,31 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     ys = [y0 + j * (bd + p.inner_wall) for j in range(p.rows)]
     pockets = [Pos(x, y, p.floor) * extrude(_rounded(bw, bd, r), amount=p.height) for x in xs for y in ys]
     box = box - pockets
-    if p.thumb_cut:  # through the front wall only
-        front, back = -p.depth / 2 - 1.0, -p.depth / 2 + p.wall + 0.01
+    if p.thumb_cut:
+        # Through the front wall, and back as far as the bins' rounded corners reach, so no
+        # corner fill (where an inner wall meets the front wall) is left standing in it.
+        inside = -p.depth / 2 + p.wall
+        front, back = -p.depth / 2 - 1.0, inside + r + 0.01
         w, d = p.thumb_width, p.thumb_depth
-        notch = _rounded(w, 2 * d, min(w / 2, d) - 0.01)  # its bottom half: the U
+        rr = min(w / 2, d) - 0.01  # the U's bottom radius
+        notch = _rounded(w, 2 * d, rr)
         box = box - Pos(0, back, p.height) * extrude(Plane.XZ * notch, amount=back - front)
-        if p.columns % 2 == 0:
-            # An inner wall meets the front wall behind the notch: cut it down to the notch's
-            # bottom for half the notch's width, then let it rise to the top at 45 degrees (a
-            # chamfer), in the front row only.
-            inside = -p.depth / 2 + p.wall
-            bottom = p.height - d
+        # Inner walls the notch reaches: cut down to the notch's height there for half the
+        # notch's width behind the front wall, then rising to the top at 45 degrees (a
+        # chamfer), in the front row only; their corner fills with them.
+        half = p.inner_wall / 2 + r
+        for x in xs[:-1]:
+            xr = x + bw / 2 + p.inner_wall / 2  # the inner wall right of this column
+            reach = abs(xr) - half  # its nearest side
+            if reach >= w / 2:
+                continue
+            off = max(0.0, reach - (w / 2 - rr))  # into the U's rounded part
+            bottom = p.height - d + (rr - math.sqrt(max(rr * rr - off * off, 0.0)) if off > 0 else 0.0)
             flat = inside + w / 2
-            end = min(flat + d, inside + bd)  # the ramp's top; cut short (then straight up) at the front row's end
+            end = min(flat + (p.height - bottom), inside + bd)  # the ramp's top; cut short (then straight up) at the front row's end
             ramp = [(front, p.height + 1), (front, bottom), (flat, bottom), (end, bottom + (end - flat)), (end, p.height + 1)]
             profile = Plane.YZ * Polygon(*ramp, align=None)
-            box = box - Pos(-p.inner_wall / 2 - 0.01, 0, 0) * extrude(profile, amount=p.inner_wall + 0.02)
+            box = box - Pos(xr - half - 0.01, 0, 0) * extrude(profile, amount=2 * half + 0.02)
     part = Part(box.wrapped)
     part.label = "bin_box"
     return Compound(children=[part], label="bin_box")
