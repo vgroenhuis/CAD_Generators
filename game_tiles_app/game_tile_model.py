@@ -70,7 +70,7 @@ class TileParams:
     rough_size: float = -1.0  # mm, the size of the bumps (wavelength)
     hill_height: float = -1.0  # mm, how far the gentle hills go up and down
     mirror_rib: float = 0.32  # mirror holder only: how far its crush ribs stand out of the slot's walls (0: none, glue the disc)
-    mirror_handle: float = 55.0  # mirror holder only: the top of the handle behind the disc above the tile's top (0: no handle)
+    mirror_handle: float = 40.0  # mirror holder only: the top of the handle behind the disc above the tile's top (0: no handle)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1694,7 +1694,9 @@ BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre,
 # The handle: an upright bar behind the disc's middle, its flat face against the disc's back,
 # to move the tile without touching the mirror or hiding the tags (its height is a setting,
 # TileParams.mirror_handle).
-MIRROR_HANDLE = (8.0, 4.5, 1.5)  # mm: width (along the cradle), thickness, rounding of its outer edges
+MIRROR_HANDLE = (8.0, 6.0, 1.5)  # mm: width (along the cradle), thickness, rounding of its outer edges
+# (thick enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
+# hides no tags of pieces behind it)
 
 
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
@@ -2630,7 +2632,7 @@ def main() -> None:
     ap.add_argument("--clearance", type=float, default=0.1, help="connector clearance round the tile (mm)")
     ap.add_argument("--base-colour", default="white", help="colour of the tile's bottom body ('' = the tile's own)")
     ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
-    ap.add_argument("--mirror-handle", type=float, default=55.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
+    ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
