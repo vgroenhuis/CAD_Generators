@@ -1,4 +1,4 @@
-"""API routes for the Bin Box generator (an open box divided into bins, with thumb cuts):
+"""API routes for the Bin Box generator (an open box divided into bins, with a thumb cut):
 defaults, a summary, glTF preview, 3MF and STEP.
 
 Built models and their files are cached (see web_app/model_cache.py); the default is made
@@ -28,10 +28,10 @@ def _params(
 	width: float = Query(DEFAULT.width), depth: float = Query(DEFAULT.depth), height: float = Query(DEFAULT.height),
 	wall: float = Query(DEFAULT.wall), floor: float = Query(DEFAULT.floor), inner_wall: float = Query(DEFAULT.inner_wall),
 	columns: int = Query(DEFAULT.columns), rows: int = Query(DEFAULT.rows),
-	corner_radius: float = Query(DEFAULT.corner_radius), thumb_cut: str = Query(DEFAULT.thumb_cut, max_length=8),
+	corner_radius: float = Query(DEFAULT.corner_radius), thumb_cut: bool = Query(DEFAULT.thumb_cut),
 	thumb_width: float = Query(DEFAULT.thumb_width), thumb_depth: float = Query(DEFAULT.thumb_depth),
 ) -> BinBoxParams:
-	if thumb_cut == "none":  # one cache entry
+	if not thumb_cut:  # one cache entry
 		thumb_width, thumb_depth = DEFAULT.thumb_width, DEFAULT.thumb_depth
 	p = BinBoxParams(width=width, depth=depth, height=height, wall=wall, floor=floor, inner_wall=inner_wall,
 	                 columns=columns, rows=rows, corner_radius=corner_radius, thumb_cut=thumb_cut,

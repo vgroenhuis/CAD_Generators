@@ -21,6 +21,8 @@
 	.controls h3 { font-size: 13px; margin: 20px 0 0 0; color: #8fb4e8; font-weight: 600; }
 	.controls .row { display: flex; gap: 8px; }
 	.controls .row[hidden] { display: none; }
+	.controls .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e8e8e8; }
+	.controls .check input { width: auto; margin: 0; }
 	.controls .row > div { flex: 1; min-width: 0; }
 	.controls .hint { font-size: 12px; color: #8a8f95; margin-top: 6px; }
 	#summary { margin-top: 14px; font-size: 12px; color: #c0c4c9; line-height: 1.45; }
@@ -88,12 +90,7 @@
 			</div>
 
 			<h3>Thumb cut</h3>
-			<label for="thumb_cut">Where</label>
-			<select id="thumb_cut" title="U-shaped notches in the top of the walls, one per column, centred on it, to reach into a bin.">
-				<option value="all">Every bin (front wall and inner walls)</option>
-				<option value="front">Front wall only</option>
-				<option value="none">None</option>
-			</select>
+			<label class="check" title="A U-shaped notch with a round bottom in the middle of the front wall's top."><input type="checkbox" id="thumb_cut"> In the front wall</label>
 			<div class="row" id="thumb-row">
 				<div><label for="thumb_width">Width (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="thumb_width" title="The notch's width; at most a bin's width."></div>

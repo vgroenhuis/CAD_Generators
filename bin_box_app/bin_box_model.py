@@ -1,17 +1,15 @@
 """
     Bin box: an open box (no lid), width x depth x height outside, divided into columns x rows
-    bins by inner walls, with thumb cuts: U-shaped notches in the top of the walls to reach in
-    and grab what lies in a bin (cards, small parts).
+    bins by inner walls, with a thumb cut: a U-shaped notch in the top of the front wall, to
+    get a grip on the box or what's in it.
 
     One solid, printed as it stands (open side up), no supports:
       - the outer wall `wall` thick, its vertical corners rounded (corner_radius outside);
       - a floor `floor` thick;
       - inner walls `inner_wall` thick between the bins; columns along X (the width), rows along
         Y (the depth), all bins the same size;
-      - thumb cuts, one per column, centred on it, `thumb_width` wide and `thumb_depth` deep
-        from the top, with a round bottom: in the front wall (-Y) only ("front"), in the front
-        wall and every inner wall along X ("all": every bin gets one in its front wall), or none.
-        The back wall never gets one.
+      - optionally a thumb cut, centred in the front wall (-Y), `thumb_width` wide and
+        `thumb_depth` deep from the top, with a round bottom.
 
     Can also be run standalone:  python bin_box_app/bin_box_model.py --columns 4 --rows 3 --out bins.step
 """
@@ -23,7 +21,6 @@ from dataclasses import dataclass
 
 from build123d import Compound, Part, Plane, Pos, RectangleRounded, Rectangle, export_step, extrude
 
-THUMB_MODES = ("all", "front", "none")
 BIN_CORNER = 1.0  # mm, the bins' inside corner radius (at least; more where the box's corner is rounder)
 
 
@@ -38,7 +35,7 @@ class BinBoxParams:
     columns: int = 3  # bins along X
     rows: int = 2  # bins along Y
     corner_radius: float = 3.0  # mm, outside vertical corners
-    thumb_cut: str = "all"  # "all", "front" or "none"
+    thumb_cut: bool = True  # one, centred in the front wall
     thumb_width: float = 20.0  # mm
     thumb_depth: float = 15.0  # mm, from the top
 
@@ -70,11 +67,10 @@ def validate(p: BinBoxParams) -> None:
                          "use fewer columns or rows (at least 2 mm).")
     if not 0 <= p.corner_radius <= min(p.width, p.depth) / 2 - 0.01:
         raise ValueError("The corner radius must be at least 0 and less than half the box's width and depth.")
-    if p.thumb_cut not in THUMB_MODES:
-        raise ValueError(f"Thumb cut must be one of: {', '.join(THUMB_MODES)}.")
-    if p.thumb_cut != "none":
-        if not 0 < p.thumb_width <= bw:
-            raise ValueError(f"The thumb cut must be more than 0 and at most a bin's width ({bw:.1f} mm) wide.")
+    if p.thumb_cut:
+        most = p.width - 2 * max(p.corner_radius, p.wall) - 2
+        if not 0 < p.thumb_width <= most:
+            raise ValueError(f"The thumb cut must be more than 0 and at most {most:g} mm wide (the front wall's straight part).")
         if not 0 < p.thumb_depth <= p.height - p.floor:
             raise ValueError(f"The thumb cut must be more than 0 and at most {p.height - p.floor:g} mm deep "
                              "(down to the floor).")
@@ -91,15 +87,11 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     ys = [y0 + j * (bd + p.inner_wall) for j in range(p.rows)]
     pockets = [Pos(x, y, p.floor) * extrude(_rounded(bw, bd, r), amount=p.height) for x in xs for y in ys]
     box = box - pockets
-    if p.thumb_cut != "none":
-        # Through the front wall, and with "all" through the inner walls along X up to the last
-        # one (the back row's front wall), never the back wall.
-        front = -p.depth / 2 - 1.0
-        back = -p.depth / 2 + p.wall + 0.5 if p.thumb_cut == "front" or p.rows == 1 else ys[-1] - bd / 2 + 0.01
+    if p.thumb_cut:  # through the front wall only
+        front, back = -p.depth / 2 - 1.0, -p.depth / 2 + p.wall + 0.01
         w, d = p.thumb_width, p.thumb_depth
         notch = _rounded(w, 2 * d, min(w / 2, d) - 0.01)  # its bottom half: the U
-        cuts = [Pos(x, back, p.height) * extrude(Plane.XZ * notch, amount=back - front) for x in xs]
-        box = box - cuts
+        box = box - Pos(0, back, p.height) * extrude(Plane.XZ * notch, amount=back - front)
     part = Part(box.wrapped)
     part.label = "bin_box"
     return Compound(children=[part], label="bin_box")
@@ -113,9 +105,8 @@ def describe(p: BinBoxParams) -> str:
     bw, bd = bin_size(p)
     n = p.columns * p.rows
     bins = f"{n} bin{'s' if n != 1 else ''} ({p.columns} x {p.rows}), each {bw:.1f} x {bd:.1f} x {p.height - p.floor:g} mm inside"
-    thumbs = {"all": f"a thumb cut ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the front wall of every bin",
-              "front": f"thumb cuts ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the front wall",
-              "none": "no thumb cuts"}[p.thumb_cut]
+    thumbs = (f"a thumb cut ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the middle of the front wall" if p.thumb_cut
+              else "no thumb cut")
     return (f"Box {p.width:g} x {p.depth:g} x {p.height:g} mm outside, {p.wall:g} mm walls, {p.floor:g} mm floor; "
             f"{bins}, {p.inner_wall:g} mm inner walls; {thumbs}. Print it as it stands, no supports.")
 
@@ -124,7 +115,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Bin box (STEP)")
     d = BinBoxParams()
     for name, value in vars(d).items():
-        ap.add_argument(f"--{name.replace('_', '-')}", type=type(value), default=value)
+        if isinstance(value, bool):
+            ap.add_argument(f"--{name.replace('_', '-')}", action=argparse.BooleanOptionalAction, default=value)
+        else:
+            ap.add_argument(f"--{name.replace('_', '-')}", type=type(value), default=value)
     ap.add_argument("--out", default="bin_box.step")
     a = ap.parse_args()
     p = BinBoxParams(**{name: getattr(a, name) for name in vars(d)})

@@ -87,7 +87,7 @@ function parseNumber(text, signed) {
 }
 
 function readParams() {
-	const params = { thumb_cut: thumbSelect.value };
+	const params = { thumb_cut: thumbSelect.checked };
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
 		const label = document.querySelector(`label[for="${id}"]`).textContent;
@@ -200,7 +200,7 @@ for (const id of FIELDS) {
 	});
 }
 function updateThumbFields() {
-	document.getElementById("thumb-row").hidden = thumbSelect.value === "none";
+	document.getElementById("thumb-row").hidden = !thumbSelect.checked;
 }
 thumbSelect.addEventListener("change", () => {
 	updateThumbFields();
@@ -212,7 +212,7 @@ loadDefaults(API)
 	.then((defaults) => {
 		const fromUrl = new URLSearchParams(location.search);
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
-		thumbSelect.value = ["all", "front", "none"].includes(fromUrl.get("thumb_cut")) ? fromUrl.get("thumb_cut") : defaults.thumb_cut;
+		thumbSelect.checked = fromUrl.has("thumb_cut") ? fromUrl.get("thumb_cut") === "true" : defaults.thumb_cut;
 		updateThumbFields();
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);
