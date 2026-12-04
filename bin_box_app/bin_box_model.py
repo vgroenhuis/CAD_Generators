@@ -9,7 +9,9 @@
       - inner walls `inner_wall` thick between the bins; columns along X (the width), rows along
         Y (the depth), all bins the same size;
       - optionally a thumb cut, centred in the front wall (-Y), `thumb_width` wide and
-        `thumb_depth` deep from the top, with a round bottom.
+        `thumb_depth` deep from the top, with a round bottom. With an even number of columns an
+        inner wall meets the front wall there: it is cut down to the notch's bottom for half the
+        notch's width behind it and rises back to the top at 45 degrees (a chamfer).
 
     Can also be run standalone:  python bin_box_app/bin_box_model.py --columns 4 --rows 3 --out bins.step
 """
@@ -19,7 +21,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 
-from build123d import Compound, Part, Plane, Pos, RectangleRounded, Rectangle, export_step, extrude
+from build123d import Compound, Part, Plane, Polygon, Pos, RectangleRounded, Rectangle, export_step, extrude
 
 BIN_CORNER = 1.0  # mm, the bins' inside corner radius (at least; more where the box's corner is rounder)
 
@@ -92,6 +94,17 @@ def build_bin_box(p: BinBoxParams) -> Compound:
         w, d = p.thumb_width, p.thumb_depth
         notch = _rounded(w, 2 * d, min(w / 2, d) - 0.01)  # its bottom half: the U
         box = box - Pos(0, back, p.height) * extrude(Plane.XZ * notch, amount=back - front)
+        if p.columns % 2 == 0:
+            # An inner wall meets the front wall behind the notch: cut it down to the notch's
+            # bottom for half the notch's width, then let it rise to the top at 45 degrees (a
+            # chamfer), in the front row only.
+            inside = -p.depth / 2 + p.wall
+            bottom = p.height - d
+            flat = inside + w / 2
+            end = min(flat + d, inside + bd)  # the ramp's top; cut short (then straight up) at the front row's end
+            ramp = [(front, p.height + 1), (front, bottom), (flat, bottom), (end, bottom + (end - flat)), (end, p.height + 1)]
+            profile = Plane.YZ * Polygon(*ramp, align=None)
+            box = box - Pos(-p.inner_wall / 2 - 0.01, 0, 0) * extrude(profile, amount=p.inner_wall + 0.02)
     part = Part(box.wrapped)
     part.label = "bin_box"
     return Compound(children=[part], label="bin_box")
