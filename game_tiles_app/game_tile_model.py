@@ -71,6 +71,7 @@ class TileParams:
     hill_height: float = -1.0  # mm, how far the gentle hills go up and down
     mirror_rib: float = 0.32  # mirror holder only: how far its crush ribs stand out of the slot's walls (0: none, glue the disc)
     mirror_handle: float = 40.0  # mirror holder only: the top of the handle behind the disc above the tile's top (0: no handle)
+    mirror_colour: str = "blue"  # mirror holder only: colour of the handle's top (MIRROR_CAP), to tell mirrors apart
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -306,6 +307,9 @@ class Design:
     layers: list[Layer]  # in drawing order: later layers cover earlier ones
     # Separate parts printed beside the tile, (colour, solid) with the bed at z = 0 (e.g. a cover).
     loose: list = field(default_factory=list)
+    # Inlays in the tile's side walls, (colour, solid) with the tile's bottom at z = 0 (e.g. the
+    # mirror holder's red and green dots): cut out of the base and the bottom body.
+    edge: list = field(default_factory=list)
 
 
 def _fin(profile, thickness: float, angle_deg: float, x: float, y: float) -> Part:
@@ -1694,6 +1698,9 @@ BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre,
 # The handle: an upright bar behind the disc's middle, its flat face against the disc's back,
 # to move the tile without touching the mirror or hiding the tags (its height is a setting,
 # TileParams.mirror_handle).
+MIRROR_ANGLE = 135  # degrees: the cradle along the diagonal from (-x, +y) to (+x, -y), the handle to -x, -y, so the mirror faces +X and +Y
+MIRROR_DOT = (2.0, 1.0)  # mm: radius and depth of the red (+X) and green (+Y) half discs in the tile's side walls (as on an AprilTag cube)
+MIRROR_CAP = 10.0  # mm, the handle's top in its own colour (TileParams.mirror_colour); not below the cradle's top
 MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out from the disc), rounding of its outer edges
 # (deep enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
 # hides no tags of pieces behind it)
@@ -1707,7 +1714,7 @@ def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
         w, t, _ = MIRROR_HANDLE
         face = MIRROR_THICKNESS / 2 + MIRROR_GAP
         box += [[-w / 2, face + t], [w / 2, face + t]]
-    return _rotate(np.array(box), 45) + (0.0, c.cy)
+    return _rotate(np.array(box), MIRROR_ANGLE) + (0.0, c.cy)
 
 
 def _mirror_holder(c: Ctx) -> Design:
@@ -1737,10 +1744,29 @@ def _mirror_holder(c: Ctx) -> Design:
         ribs = [Pos(u, side * (gap + rib_r - rib), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
         slot = slot - ribs
     holder = cradle - slot
+    layers = []
+    place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
     if c.p.mirror_handle > 0:
-        holder = holder + _mirror_handle(gap, -sink, c.p.mirror_handle)
-    holder = Pos(0, c.cy, 0) * Rot(0, 0, 45) * Part(holder.wrapped)
-    return Design("dark_grey", [Layer("steel", None, solids=[holder])])
+        handle = _mirror_handle(gap, -sink, c.p.mirror_handle)
+        z_cap = max(c.p.mirror_handle - MIRROR_CAP, height)
+        above = Pos(0, 0, z_cap) * Box(100, 100, 200, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        holder = holder + (handle - above)
+        layers.append(Layer(c.p.mirror_colour, None, solids=[place * Part((handle & above).wrapped)]))
+    return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c))
+
+
+def _axis_dots(c: Ctx) -> list:
+    """A red (+X) and a green (+Y) half disc in the tile's side wall at its bottom edge, where
+    the axes through the mirror's centre leave the tile (like an AprilTag cube's edge dots), to
+    line the tile up with a cube: MIRROR_DOT deep into the wall."""
+    r, depth = MIRROR_DOT
+    rim = _sk(c.outline - offset(c.outline, -depth, kind=Kind.INTERSECTION))
+    ring = extrude(rim, amount=c.p.thickness)
+    out = []
+    for colour, angle in (("red", 0), ("green", 90)):
+        ray = Pos(0, c.cy, 0) * Rot(0, 0, angle) * Rot(0, 90, 0) * Cylinder(r, 1000, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        out.append((colour, Part((ring & ray).wrapped)))
+    return out
 
 
 def _mirror_handle(face: float, bottom: float, top: float) -> Part:
@@ -2292,8 +2318,10 @@ TILE_TYPES = {
     "mirror_holder": TileType("Mirror holder (acrylic disc)", "Objects", _mirror_holder,
                               f"slotted cradle along the diagonal that holds a real mirror upright: a laser-cut acrylic disc, "
                               f"Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm, pressed in (crush ribs) or glued; its centre is "
-                              f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre; an upright "
-                              "handle behind the disc (mirror side away from it) to move it without touching the mirror"),
+                              f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre, facing +X and +Y; "
+                              "an upright handle behind the disc (mirror side away from it) to move it without touching the "
+                              f"mirror, its top {MIRROR_CAP:g} mm in a colour of choice to tell mirrors apart; a red (+X) and "
+                              "a green (+Y) dot in the side walls at the bottom, as on an AprilTag cube, to line it up"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
@@ -2415,6 +2443,8 @@ def validate(p: TileParams) -> None:
     if p.tile_type == "mirror_holder":
         if not 0 <= p.mirror_rib <= 0.9:
             raise ValueError("Crush ribs must be between 0 (none: glue the disc) and 0.9 mm.")
+        if p.mirror_colour not in PALETTE:
+            raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
         if p.mirror_handle != 0 and not MIRROR_CRADLE[2] + 3 <= p.mirror_handle <= 150:
             raise ValueError(f"The handle must be 0 (none) or between {MIRROR_CRADLE[2] + 3:g} and 150 mm high.")
         c = Ctx(p, 0)
@@ -2538,6 +2568,11 @@ def _bodies(p: TileParams, seed: int) -> dict[str, list[Part]]:
         # The bottom body first; joined to other parts in that colour (e.g. white foam), if any.
         bodies = {p.base_colour: [slab] + bodies.get(p.base_colour, []),
                   **{name: parts for name, parts in bodies.items() if name != p.base_colour}}
+    for name, solid in design.edge:  # out of the base and the bottom body
+        for owner in (design.base, p.base_colour):
+            if owner in bodies and bodies[owner]:
+                bodies[owner][0] = Part((bodies[owner][0] - solid).wrapped)
+        bodies.setdefault(name, []).append(solid)
     for name, solid in design.loose:
         bodies.setdefault(name, []).append(solid)
     return {name: parts for name, parts in bodies.items() if parts}
@@ -2578,6 +2613,7 @@ def colors_used(p: TileParams) -> list[str]:
     for layer in design.layers:
         if layer.color not in names and (layer.region is not None or layer.solids):
             names.append(layer.color)
+    names += [name for name, _ in design.edge if name not in names]
     if p.tile_type not in CONNECTOR_TYPES and p.base_colour and p.base_colour != design.base:
         names = [p.base_colour] + [n for n in names if n != p.base_colour]
     return names
@@ -2606,7 +2642,7 @@ def mirror_discs(p: TileParams) -> Compound:
     validate(p)
     c = Ctx(p, p.seed)
     disc = Pos(0, 0, BEAM_HEIGHT) * Cylinder(MIRROR_DIAMETER / 2, MIRROR_THICKNESS, rotation=(90, 0, 0))
-    disc = Pos(0, c.cy, p.thickness) * Rot(0, 0, 45) * disc
+    disc = Pos(0, c.cy, p.thickness) * Rot(0, 0, MIRROR_ANGLE) * disc
     discs = Compound(children=[Pos(x, y, 0) * disc for x, y in _layout(p)])
     discs.label, discs.color = "mirror", Color(0.8, 0.88, 0.93)
     return Compound(children=[discs], label="mirror")
@@ -2650,11 +2686,12 @@ def main() -> None:
     ap.add_argument("--clearance", type=float, default=0.1, help="connector clearance round the tile (mm)")
     ap.add_argument("--base-colour", default="white", help="colour of the tile's bottom body ('' = the tile's own)")
     ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
+    ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
-                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle)
+                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")
