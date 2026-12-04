@@ -1694,16 +1694,20 @@ BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre,
 # The handle: an upright bar behind the disc's middle, its flat face against the disc's back,
 # to move the tile without touching the mirror or hiding the tags (its height is a setting,
 # TileParams.mirror_handle).
-MIRROR_HANDLE = (8.0, 6.0, 1.5)  # mm: width (along the cradle), thickness, rounding of its outer edges
-# (thick enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
+MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out from the disc), rounding of its outer edges
+# (deep enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
 # hides no tags of pieces behind it)
 
 
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
     """The cradle's footprint corners (it stands along the diagonal through (0, c.cy))."""
     length, width, _ = MIRROR_CRADLE
-    box = np.array([[-length / 2, -width / 2], [length / 2, -width / 2], [length / 2, width / 2], [-length / 2, width / 2]])
-    return _rotate(box, 45) + (0.0, c.cy)
+    box = [[-length / 2, -width / 2], [length / 2, -width / 2], [length / 2, width / 2], [-length / 2, width / 2]]
+    if c.p.mirror_handle > 0:  # the handle reaches out beyond the cradle's side
+        w, t, _ = MIRROR_HANDLE
+        face = MIRROR_THICKNESS / 2 + MIRROR_GAP
+        box += [[-w / 2, face + t], [w / 2, face + t]]
+    return _rotate(np.array(box), 45) + (0.0, c.cy)
 
 
 def _mirror_holder(c: Ctx) -> Design:
@@ -2415,7 +2419,7 @@ def validate(p: TileParams) -> None:
             raise ValueError(f"The handle must be 0 (none) or between {MIRROR_CRADLE[2] + 3:g} and 150 mm high.")
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
-            raise ValueError("The mirror holder's cradle does not fit on this tile: make the tile larger "
+            raise ValueError("The mirror holder's cradle and handle do not fit on this tile: make the tile larger "
                              "(a square needs at least 35 mm).")
     if p.tile_type == "laser_holder":
         c = Ctx(p, 0)
