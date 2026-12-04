@@ -2598,6 +2598,20 @@ def build_tiles(p: TileParams) -> Compound:
     return Compound(children=children, label=f"game_tile_{p.tile_type}")
 
 
+def mirror_discs(p: TileParams) -> Compound:
+    """The acrylic discs standing in the mirror holders, as placed by build_tiles: for the
+    preview only (they are bought, not printed)."""
+    if p.tile_type != "mirror_holder":
+        raise ValueError("Only the mirror holder holds a mirror.")
+    validate(p)
+    c = Ctx(p, p.seed)
+    disc = Pos(0, 0, BEAM_HEIGHT) * Cylinder(MIRROR_DIAMETER / 2, MIRROR_THICKNESS, rotation=(90, 0, 0))
+    disc = Pos(0, c.cy, p.thickness) * Rot(0, 0, 45) * disc
+    discs = Compound(children=[Pos(x, y, 0) * disc for x, y in _layout(p)])
+    discs.label, discs.color = "mirror", Color(0.8, 0.88, 0.93)
+    return Compound(children=[discs], label="mirror")
+
+
 def describe(p: TileParams, colors: list[str] | None = None) -> str:
     """A sentence about the tile; `colors` (colors_used) when already known, as working them
     out makes the whole design."""

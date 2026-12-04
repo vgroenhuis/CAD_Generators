@@ -26,7 +26,7 @@ from cad_common.mesh_export import meshes_of, meshes_to_3mf, meshes_to_glb
 from cad_common.mesh_fuzz import fuzz, hills, subdivide
 from cad_common.thumbnail import render_png
 from game_tiles_app.game_tile_model import (
-	DEFAULT_ROUGH_SIZE, HILLS, MAX_COUNT, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, build_tiles, colors_used, describe,
+	DEFAULT_ROUGH_SIZE, HILLS, MAX_COUNT, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, build_tiles, colors_used, describe, mirror_discs,
 	outline_points, validate,
 )
 from web_app import code_versions
@@ -233,6 +233,26 @@ def preview(background: BackgroundTasks, p: TileParams = Depends(_params)):
 	data = _file(p, "glb")
 	background.add_task(_file, p, "png")  # the thumbnail for the list of stored tiles, after answering
 	return glb_response(data)
+
+
+_mirror_cache: dict[tuple, bytes] = {}  # a few recent discs (they take a moment to make)
+
+
+def _mirror_glb(p: TileParams) -> bytes:
+	key = _key(p)
+	if key not in _mirror_cache:
+		while len(_mirror_cache) >= 16:
+			_mirror_cache.pop(next(iter(_mirror_cache)))
+		_mirror_cache[key] = glb_bytes(mirror_discs(p), linear_deflection=0.02, angular_deflection=0.1)
+	return _mirror_cache[key]
+
+
+@router.get("/mirror.glb")
+def mirror_glb(p: TileParams = Depends(_params)):
+	"""The mirror holder's acrylic discs where they stand, to show with the tile (preview only)."""
+	if p.tile_type != "mirror_holder":
+		raise HTTPException(status_code=400, detail="Only the mirror holder holds a mirror.")
+	return glb_response(_mirror_glb(p))
 
 
 @router.get("/thumbnail.png")

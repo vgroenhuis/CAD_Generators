@@ -23,6 +23,13 @@ const downloadStepBtn = document.getElementById("download-step-btn");
 const printerSelect = document.getElementById("printer");
 const PRINTER_KEY = "game-tiles-bambu-printer";
 const TYPE_KEY = "game-tiles-tile-type";  // the last chosen tile type, shown again next time
+const SHOW_MIRROR_KEY = "game-tiles-show-mirror";
+const showMirrorBox = document.getElementById("show_mirror");
+try {
+	showMirrorBox.checked = localStorage.getItem(SHOW_MIRROR_KEY) === "1";
+} catch (e) {
+	// not remembered
+}
 
 // The Bambu Lab printers the 3MF can be a Bambu Studio project for; the choice is remembered.
 fetch(`${API}/printers`)
@@ -225,6 +232,50 @@ async function showModel(buffer) {
 	placeholderEl.style.display = "none";
 }
 
+// The mirror holder's acrylic disc, shown in its slot when "Show the mirror" is ticked (preview
+// only); it hangs under the model, so it goes when the model is replaced.
+let mirrorQuery = null;  // the shown mirror holder's parameters
+let mirrorModel = null;
+let mirrorFor = null;  // the model and query the disc belongs to
+
+async function updateMirror() {
+	const want = showMirrorBox.checked && mirrorQuery !== null && currentModel !== null;
+	if (!want) {
+		if (mirrorModel) mirrorModel.removeFromParent();
+		return;
+	}
+	if (mirrorModel && mirrorFor && mirrorFor.model === currentModel && mirrorFor.query === mirrorQuery) {
+		currentModel.add(mirrorModel);
+		return;
+	}
+	const model = currentModel, query = mirrorQuery;
+	try {
+		const response = await fetch(`${API}/mirror.glb?${query}`);
+		if (!response.ok) return;
+		const buffer = await response.arrayBuffer();
+		const gltf = await new Promise((resolve, reject) => gltfLoader.parse(buffer, "", resolve, reject));
+		if (model !== currentModel || query !== mirrorQuery) return;  // replaced meanwhile
+		gltf.scene.traverse((child) => {
+			if (child.isMesh) child.material = new THREE.MeshStandardMaterial({ color: 0xe6f0f6, metalness: 0.15, roughness: 0.1 });
+		});
+		if (mirrorModel) mirrorModel.removeFromParent();
+		mirrorModel = gltf.scene;
+		mirrorFor = { model, query };
+		if (showMirrorBox.checked) currentModel.add(mirrorModel);
+	} catch (exc) {
+		// no disc shown
+	}
+}
+
+showMirrorBox.addEventListener("change", () => {
+	try {
+		localStorage.setItem(SHOW_MIRROR_KEY, showMirrorBox.checked ? "1" : "0");
+	} catch (e) {
+		// not remembered
+	}
+	updateMirror();
+});
+
 // A tile opened from the list of stored tiles that an older version made: its stored preview is
 // shown at once, while the current version makes it again.
 let storedId = new URLSearchParams(window.location.search).get("stored");
@@ -295,6 +346,8 @@ async function onGenerate() {
 		downloadBtn.disabled = false;
 		downloadStepBtn.disabled = false;
 		setStatus(`Generated, ${info.colors.length} colours. Drag to rotate.`);
+		mirrorQuery = params.tile_type === "mirror_holder" ? query.toString() : null;
+		updateMirror();
 		showMeshStats(query, mine);
 	} catch (exc) {
 		if (mine === generation) setStatus(`Failed to load preview: ${exc.message || exc}`, true);
@@ -419,6 +472,7 @@ function updateTypeFields() {
 	document.getElementById("tile-row").hidden = connector;
 	document.getElementById("connector-row").hidden = !connector;
 	document.getElementById("mirror-row").hidden = typeSelect.value !== "mirror_holder";
+	document.getElementById("mirror-show-row").hidden = typeSelect.value !== "mirror_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;
 }
