@@ -15,7 +15,9 @@
     Two parts, printed without supports, and a hinge pin:
       * the base, as it stands:
           - per size a row of `bits` hexagonal holes (`hole_size` across flats, `hole_depth`
-            deep; their flats face their neighbours in the row), `web` between neighbours;
+            deep; their flats face their neighbours in the row), `web` between neighbours, with
+            a round relief (`hole_relief` across) at each corner, as in the Screwdriver Handle's
+            socket: a printed hexagon's corners come out rounded and a bit's are sharp;
           - the sizes' labels (`labels`), engraved, filled by a separate body (for a second
             colour; optional);
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
@@ -69,6 +71,7 @@ class BitHolderParams:
     bits: int = 8  # per size
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
+    hole_relief: float = 0.4  # mm, round reliefs at the holes' corners (across; 0: none): bits' corners are sharp, printed ones round
     bit_length: float = 25.0  # the lid clears their tops
     web: float = 1.6  # mm between neighbouring bit holes
     lid_thickness: float = 2.0
@@ -268,6 +271,9 @@ def validate(p: BitHolderParams) -> None:
         raise ValueError("The bits must be longer than the holes are deep (and at most 150 mm).")
     if not 0.8 <= p.web <= 20:
         raise ValueError("The web between the bit holes must be between 0.8 and 20 mm.")
+    if not 0 <= p.hole_relief <= min(2.0, p.web - 0.6):
+        raise ValueError(f"The corner reliefs must be between 0 (none) and {min(2.0, p.web - 0.6):g} mm across "
+                         "(they leave at least 0.6 mm of web).")
     if not 1.2 <= p.lid_thickness <= 10 or not 1.2 <= p.lid_wall <= 10:
         raise ValueError("The lid's top and walls must be between 1.2 and 10 mm thick.")
     if not 1 <= p.hinge_pin <= 6:
@@ -317,6 +323,17 @@ def _hex(p: BitHolderParams, x: float, y: float, size: float | None = None):
     return Pos(x, y) * Rot(0, 0, 30) * RegularPolygon((size or p.hole_size) / math.sqrt(3), 6)
 
 
+def _bit_hole(p: BitHolderParams, x: float, y: float):
+    """A bit hole's outline: the hexagon and a round relief centred on each corner."""
+    hole = _hex(p, x, y)
+    if p.hole_relief > 0:
+        r = p.hole_size / math.sqrt(3)
+        for k in range(6):
+            a = math.radians(30 + 60 * k)
+            hole = hole + Pos(x + r * math.cos(a), y + r * math.sin(a)) * Circle(p.hole_relief / 2)
+    return hole
+
+
 def _labels(p: BitHolderParams):
     """Each row's label at both ends: left of its first bit and right of its last."""
     w, _, _ = lid_size(p)
@@ -350,8 +367,6 @@ def build_base(p: BitHolderParams):
         block = extrude(_rounded(w / 2 + SIDE_GAP, right, front, back, CORNER), amount=hb2)
         base = base + block
         base = base - [Pos(x, y, hb2 - dep) * extrude(Circle(dia / 2), amount=dep + 1) for _, x, y, dia, dep, _ in holes]
-    cuts = [_hex(p, x, y) for row in bit_positions(p) for x, y in row]
-    base = base - [Pos(0, 0, hb - p.hole_depth) * extrude(c, amount=p.hole_depth + 1) for c in cuts]
     # The hinge's base knuckles: a cylinder on a block down to the ledge, with the pin's hole.
     ay, az = hinge_axis(p)
     k = knuckle_radius(p)
@@ -361,11 +376,16 @@ def build_base(p: BitHolderParams):
             base = base + _along_x(x0, x1, knuckle)
     pin = _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + p.pin_fit) / 2))
     base = base - pin
+    # The bit holes and the labels last, in one cut: the many small faces they add would slow
+    # every boolean after them. The holes are one tool, copied.
+    hole = Pos(0, 0, hb - p.hole_depth) * extrude(_bit_hole(p, 0, 0), amount=p.hole_depth + 1)
+    tools = [Pos(x, y, 0) * hole for row in bit_positions(p) for x, y in row]
     filling = None
     if p.label_depth > 0:
         text = _labels(p)
-        base = base - [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth + 1) for t in text]
+        tools += [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth + 1) for t in text]
         filling = [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth) for t in text]
+    base = base - tools
     return base, filling
 
 

@@ -32,6 +32,7 @@ FILES = {
 def _params(
 	labels: str = Query(DEFAULT.labels, max_length=200), bits: int = Query(DEFAULT.bits),
 	hole_size: float = Query(DEFAULT.hole_size), hole_depth: float = Query(DEFAULT.hole_depth),
+	hole_relief: float = Query(DEFAULT.hole_relief),
 	bit_length: float = Query(DEFAULT.bit_length), web: float = Query(DEFAULT.web),
 	lid_thickness: float = Query(DEFAULT.lid_thickness), lid_wall: float = Query(DEFAULT.lid_wall),
 	hinge_pin: float = Query(DEFAULT.hinge_pin), pin_fit: float = Query(DEFAULT.pin_fit),
@@ -59,7 +60,7 @@ def _params(
 	if not bought:
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
-		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, bit_length=bit_length, web=web,
+		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
 		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
