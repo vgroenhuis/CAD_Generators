@@ -2,12 +2,15 @@
     Bit holder: a stand for 1/4" (6.35 mm) hex bits and the screwdrivers that take them.
 
     The bits stand upright in a grid, a row per size (front to back; the first size at the
-    back), the size's label engraved at the row's left end. A lid hinged along the back edge
+    back), the size's label engraved at both ends of the row. The base under the bits is as
+    high as the screwdriver block, so the bits' tops are level with it. A lid hinged along the back edge
     covers them: it opens upwards, swinging back over the hinge, and rests open (leaning back
     on a ledge behind the hinge, about 110 degrees open). Beside the bits (to the right) a
-    taller block holds screwdrivers upright in round holes, not covered by the lid: printed
-    handles (two sizes, such as the Screwdriver Handle generator's 22 mm and 14 mm ones) bottom
-    first, and bought screwdrivers (e.g. Wera) shaft first, their handles above the block.
+    block holds screwdrivers upright in round holes, not covered by the lid: printed handles
+    (two sizes, such as the Screwdriver Handle generator's 22 mm and 14 mm ones) bottom first,
+    and bought screwdrivers (e.g. Wera) shaft first, their handles above the block. They stand
+    in `handle_columns` columns, each from the back: the bought ones, the large handles, the
+    small handles (dealt out over the columns in turn).
 
     Two parts, printed without supports, and a hinge pin:
       * the base, as it stands:
@@ -16,9 +19,8 @@
           - the sizes' labels (`labels`), engraved, filled by a separate body (for a second
             colour; optional);
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
-          - the screwdriver block, as high as its deepest hole needs, the holes in columns
-            (front to back; the small ones on the left, the bought screwdrivers on the right),
-            as many to a column as fit;
+          - the screwdriver block, as high as its deepest hole needs (and the bits' part as
+            high), the holes in columns (each from the back: bought, large, small);
       * the lid, upside down (its top on the bed): a box over the bits (`bit_length` tall bits
         standing `hole_depth` deep) that rests on the base, with two knuckles at the back on
         45 degree gussets, and a lip at the front to lift it by;
@@ -76,9 +78,9 @@ class BitHolderParams:
     hinge_pin: float = 1.75  # mm, a piece of filament (or a steel rod)
     font_size: float = 4.0
     label_depth: float = 0.6  # engraved (0: no labels)
-    large_handles: int = 3
+    large_handles: int = 2
     large_diameter: float = 22.0  # printed handle (its largest diameter)
-    small_handles: int = 3
+    small_handles: int = 4
     small_diameter: float = 14.0
     handle_clearance: float = 1.0  # on the diameter
     handle_depth: float = 25.0  # the printed handles' holes
@@ -86,6 +88,7 @@ class BitHolderParams:
     bought_shaft: float = 11.0  # mm, their holes' diameter (the shaft or bit holder sleeve, plus clearance)
     bought_handle: float = 36.0  # mm, their handles' diameter: sets the spacing
     bought_depth: float = 30.0  # their holes' depth
+    handle_columns: int = 2  # each from the back: bought, large, small
 
 
 # ---- layout ---------------------------------------------------------------------------------
@@ -118,19 +121,24 @@ def label_width(p: BitHolderParams) -> float:
     return max(_text(p, s).bounding_box().max.X for s in label_list(p)) + LABEL_GAP
 
 
+def label_sides(p: BitHolderParams) -> int:
+    """The labels at both ends of a row (none without labels)."""
+    return 2 if p.label_depth > 0 else 0
+
+
 def lid_size(p: BitHolderParams) -> tuple[float, float, float]:
     """The lid's outside: width (X), depth (Y) and height over the base (Z)."""
     grid_w = (p.bits - 1) * pitch_x(p) + p.hole_size
     grid_d = (len(label_list(p)) - 1) * pitch_y(p) + hole_corners(p)
-    w = 2 * (p.lid_wall + MARGIN) + label_width(p) + grid_w
+    w = 2 * (p.lid_wall + MARGIN) + label_sides(p) * label_width(p) + grid_w
     d = 2 * (p.lid_wall + MARGIN) + grid_d
     h = p.bit_length - p.hole_depth + LID_GAP + p.lid_thickness
     return w, d, h
 
 
 def base_height(p: BitHolderParams) -> float:
-    """The base's top under the bits and the lid."""
-    return FLOOR + p.hole_depth
+    """The base's top under the bits and the lid: level with the screwdriver block's top."""
+    return max(FLOOR + p.hole_depth, block_height(p))
 
 
 def bit_positions(p: BitHolderParams) -> list[list[tuple[float, float]]]:
@@ -201,39 +209,43 @@ def _handle_items(p: BitHolderParams) -> list[tuple[str, float, float, float]]:
 
 
 def base_extent(p: BitHolderParams) -> tuple[float, float, float, float]:
-    """The base's left, right, front and back."""
+    """The base's left, right, front and back (further than the lid's when the screwdriver
+    columns are longer)."""
     w, d, _ = lid_size(p)
-    right = w / 2
+    right, front, back = w / 2, -d / 2, ledge_back(p)
     holes = handle_layout(p)
     if holes:
-        right = max(x + s / 2 for _, x, _, _, _, s in holes) + BLOCK_MARGIN - HANDLE_GAP / 2
-    return -w / 2, right, -d / 2, ledge_back(p)
+        edge = BLOCK_MARGIN - HANDLE_GAP / 2
+        right = max(x + s / 2 for _, x, _, _, _, s in holes) + edge
+        front = min(front, min(y - s / 2 for _, _, y, _, _, s in holes) - edge)
+        back = max(back, max(y + s / 2 for _, _, y, _, _, s in holes) + edge)
+    return -w / 2, right, front, back
 
 
 def handle_layout(p: BitHolderParams) -> list[tuple[str, float, float, float, float, float]]:
-    """The screwdriver holes: (kind, x, y, hole diameter, depth, spacing diameter), in columns
-    from left to right, each from the front to the back."""
+    """The screwdriver holes: (kind, x, y, hole diameter, depth, spacing diameter), in
+    `handle_columns` columns from left to right, each from the back: the bought screwdrivers,
+    the large handles, the small ones (each kind dealt out over the columns in turn). The
+    columns are centred on the base's depth."""
     w, d, _ = lid_size(p)
     items = _handle_items(p)
     if not items:
         return []
-    front, back = -d / 2, ledge_back(p)
-    usable = max(back - front - 2 * BLOCK_MARGIN, max(s for _, _, s, _ in items) + HANDLE_GAP)
-    cols: list[list] = []
-    for item in items:
-        used = sum(s + HANDLE_GAP for _, _, s, _ in cols[-1]) if cols else 0
-        if not cols or used + item[2] + HANDLE_GAP > usable + 1e-9:
-            cols.append([])
-        cols[-1].append(item)
+    n = max(1, min(p.handle_columns, len(items)))
+    cols: list[list] = [[] for _ in range(n)]
+    for kind in ("bought", "large", "small"):  # from the back
+        for i, item in enumerate(it for it in items if it[0] == kind):
+            cols[i % n].append(item)
+    cols = [c for c in cols if c]
     x = w / 2 + SIDE_GAP + BLOCK_MARGIN - HANDLE_GAP / 2
-    mid = (front + back) / 2
+    mid = (-d / 2 + ledge_back(p)) / 2
     holes = []
     for col in cols:
         cw = max(s for _, _, s, _ in col) + HANDLE_GAP
-        y = mid - sum(s + HANDLE_GAP for _, _, s, _ in col) / 2
+        y = mid + sum(s + HANDLE_GAP for _, _, s, _ in col) / 2  # the column's back
         for kind, dia, s, dep in col:
-            holes.append((kind, x + cw / 2, y + (s + HANDLE_GAP) / 2, dia, dep, s))
-            y += s + HANDLE_GAP
+            holes.append((kind, x + cw / 2, y - (s + HANDLE_GAP) / 2, dia, dep, s))
+            y -= s + HANDLE_GAP
         x += cw
     return holes
 
@@ -276,6 +288,8 @@ def validate(p: BitHolderParams) -> None:
         raise ValueError("The lid is too low for its hinge: longer bits or shallower holes.")
     if not (0 <= p.large_handles <= 20 and 0 <= p.small_handles <= 20 and 0 <= p.bought <= 20):
         raise ValueError("The numbers of screwdrivers must be between 0 and 20.")
+    if not 1 <= p.handle_columns <= 10:
+        raise ValueError("The screwdrivers' columns must be between 1 and 10.")
     if p.large_handles and not 5 <= p.large_diameter <= 80 or p.small_handles and not 5 <= p.small_diameter <= 80:
         raise ValueError("The handles must be between 5 and 80 mm across.")
     if not 0 <= p.handle_clearance <= 5:
@@ -302,9 +316,14 @@ def _hex(p: BitHolderParams, x: float, y: float, size: float | None = None):
 
 
 def _labels(p: BitHolderParams):
+    """Each row's label at both ends: left of its first bit and right of its last."""
     w, _, _ = lid_size(p)
     x = -w / 2 + p.lid_wall + MARGIN
-    return [Pos(x, row[0][1]) * _text(p, s) for s, row in zip(label_list(p), bit_positions(p))]
+    out = []
+    for s, row in zip(label_list(p), bit_positions(p)):
+        out.append(Pos(x, row[0][1]) * _text(p, s))
+        out.append(Pos(row[-1][0] + p.hole_size / 2 + LABEL_GAP, row[0][1]) * _text(p, s))
+    return out
 
 
 def _rounded(x0: float, x1: float, y0: float, y1: float, r: float):
@@ -330,7 +349,7 @@ def build_base(p: BitHolderParams):
         base = base + block
         base = base - [Pos(x, y, hb2 - dep) * extrude(Circle(dia / 2), amount=dep + 1) for _, x, y, dia, dep, _ in holes]
     cuts = [_hex(p, x, y) for row in bit_positions(p) for x, y in row]
-    base = base - [Pos(0, 0, FLOOR) * extrude(c, amount=p.hole_depth + 1) for c in cuts]
+    base = base - [Pos(0, 0, hb - p.hole_depth) * extrude(c, amount=p.hole_depth + 1) for c in cuts]
     # The hinge's base knuckles: a cylinder on a block down to the ledge, with the pin's hole.
     ay, az = hinge_axis(p)
     k = knuckle_radius(p)
@@ -375,7 +394,7 @@ def build_lid(p: BitHolderParams):
 
 def build_bits(p: BitHolderParams):
     """Plain hexagonal bits in every hole, for the page's assembled view (not in the files)."""
-    return [Pos(0, 0, FLOOR) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length)
+    return [Pos(0, 0, base_height(p) - p.hole_depth) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length)
             for row in bit_positions(p) for x, y in row]
 
 
@@ -428,8 +447,10 @@ def describe(p: BitHolderParams) -> str:
     if n["bought"]:
         parts.append(f"{n['bought']} bought screwdriver{'s' if n['bought'] != 1 else ''} (shaft down, "
                      f"{p.bought_shaft:g} mm holes, {p.bought_depth:g} mm deep)")
-    handles = (f" Beside them a {block_height(p):g} mm high block for " + ", ".join(parts) + ".") if parts else ""
-    return (f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits = {len(names) * p.bits} bits, a row per size, in hexagonal holes "
+    ncols = len({round(hh[1], 3) for hh in holes})
+    handles = (f" Beside them, level with the bits' base ({base_height(p):g} mm high), a block for " + ", ".join(parts)
+               + f", in {ncols} column{'s' if ncols != 1 else ''} (from the back: bought, large, small)." if parts else "")
+    return (f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits = {len(names) * p.bits} bits, a row per size (labelled at both ends), in hexagonal holes "
             f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
             f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
             f"The base is {right - left:.0f} x {back - front:.0f} mm. Hinge pin: a {p.hinge_pin:g} mm rod "
