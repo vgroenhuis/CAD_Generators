@@ -372,8 +372,10 @@ def build_lid(p: BitHolderParams):
     hb = base_height(p)
     w, d, h = lid_size(p)
     t = p.lid_wall
-    lid = Pos(0, 0, hb) * extrude(Rectangle(w, d), amount=h)
-    lid = lid - Pos(0, 0, hb - 1) * extrude(Rectangle(w - 2 * t, d - 2 * t), amount=h + 1 - p.lid_thickness)
+    # Its vertical corners rounded like the base's (they meet at the front left).
+    lid = Pos(0, 0, hb) * extrude(_rounded(-w / 2, w / 2, -d / 2, d / 2, CORNER), amount=h)
+    lid = lid - Pos(0, 0, hb - 1) * extrude(_rounded(-w / 2 + t, w / 2 - t, -d / 2 + t, d / 2 - t, max(CORNER - t, 0.5)),
+                                           amount=h + 1 - p.lid_thickness)
     # The lip to lift it by, at the top's front edge (on the bed when printed).
     lw, lo, lt = LIP
     lid = lid + Pos(0, -d / 2 - lo / 2, hb + h - lt) * extrude(Rectangle(lw, lo + 0.02), amount=lt)
