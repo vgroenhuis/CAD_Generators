@@ -24,7 +24,7 @@
       * the lid, upside down (its top on the bed): a box over the bits (`bit_length` tall bits
         standing `hole_depth` deep) that rests on the base, with two knuckles at the back on
         45 degree gussets, and a lip at the front to lift it by;
-      * the hinge pin: a piece of 1.75 mm filament (`hinge_pin`), pushed through the knuckles
+      * the hinge pin: a 2 mm rod (`hinge_pin`; or 1.75 mm filament), pushed through the knuckles
         from the side. The base's knuckles hold it tightly, the lid's turn on it.
 
     Can also be run standalone:  python bit_holder_app/bit_holder_model.py --out bit_holder.step
@@ -75,7 +75,7 @@ class BitHolderParams:
     web: float = 1.6  # mm between neighbouring bit holes
     lid_thickness: float = 2.0
     lid_wall: float = 1.6
-    hinge_pin: float = 1.75  # mm, a piece of filament (or a steel rod)
+    hinge_pin: float = 2.0  # mm, a rod (or a piece of 1.75 mm filament)
     font_size: float = 4.0
     label_depth: float = 0.6  # engraved (0: no labels)
     large_handles: int = 2
@@ -456,7 +456,7 @@ def describe(p: BitHolderParams) -> str:
             f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
             f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
             f"The base is {right - left:.0f} x {back - front:.0f} mm. Hinge pin: a {p.hinge_pin:g} mm rod "
-            f"(e.g. filament) {w - 2 * HINGE_INSET:.0f} mm long. Print the base as it stands and the lid upside down, "
+            f"(e.g. steel, or filament) {w - 2 * HINGE_INSET:.0f} mm long. Print the base as it stands and the lid upside down, "
             f"without supports.")
 
 
