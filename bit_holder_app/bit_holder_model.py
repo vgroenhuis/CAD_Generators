@@ -8,7 +8,7 @@
     on a ledge behind the hinge, about 110 degrees open). Beside the bits (to the right) a
     block holds screwdrivers upright in round holes, not covered by the lid: printed handles
     (two sizes, such as the Screwdriver Handle generator's 22 mm and 14 mm ones) bottom first,
-    and bought screwdrivers (e.g. Wera) shaft first, their handles above the block. They stand
+    and bought screwdrivers (e.g. Wera) upright, the end of the handle in a socket. They stand
     in `handle_columns` columns, each from the back: the bought ones, the large handles, the
     small handles (dealt out over the columns in turn).
 
@@ -67,7 +67,7 @@ CORNER = 4.0  # mm, the base's vertical corners
 
 @dataclass
 class BitHolderParams:
-    labels: str = "PH00, PH0, PH1, PH2, PH3, PZ1, PZ2, SL4.0, SL3.0"  # the sizes, a row each
+    labels: str = "SL4.0, SL3.0, PZ2, PZ1, PH3, PH2, PH1, PH0, PH00"  # the sizes, a row each
     bits: int = 8  # per size
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
@@ -84,8 +84,8 @@ class BitHolderParams:
     small_diameter: float = 14.0
     handle_clearance: float = 1.0  # on the diameter
     handle_depth: float = 25.0  # the printed handles' holes
-    bought: int = 2  # screwdrivers stored shaft down, e.g. Wera
-    bought_shaft: float = 11.0  # mm, their holes' diameter (the shaft or bit holder sleeve, plus clearance)
+    bought: int = 2  # screwdrivers stored upright, handle down, e.g. Wera
+    bought_socket: float = 20.0  # mm, their sockets' diameter (the handle's end, plus clearance)
     bought_handle: float = 36.0  # mm, their handles' diameter: sets the spacing
     bought_depth: float = 30.0  # their holes' depth
     handle_columns: int = 2  # each from the back: bought, large, small
@@ -205,7 +205,7 @@ def _handle_items(p: BitHolderParams) -> list[tuple[str, float, float, float]]:
     large = p.large_diameter + p.handle_clearance
     return ([("small", small, small, p.handle_depth)] * p.small_handles
             + [("large", large, large, p.handle_depth)] * p.large_handles
-            + [("bought", p.bought_shaft, p.bought_handle, p.bought_depth)] * p.bought)
+            + [("bought", p.bought_socket, p.bought_handle, p.bought_depth)] * p.bought)
 
 
 def base_extent(p: BitHolderParams) -> tuple[float, float, float, float]:
@@ -297,10 +297,10 @@ def validate(p: BitHolderParams) -> None:
     if p.large_handles + p.small_handles and not 3 <= p.handle_depth <= 100:
         raise ValueError("The handles' holes must be between 3 and 100 mm deep.")
     if p.bought:
-        if not 3 <= p.bought_shaft <= 40:
-            raise ValueError("The bought screwdrivers' holes must be between 3 and 40 mm across.")
-        if not p.bought_shaft <= p.bought_handle <= 80:
-            raise ValueError("The bought screwdrivers' handles must be at least as wide as their holes (and at most 80 mm).")
+        if not 3 <= p.bought_socket <= 40:
+            raise ValueError("The bought screwdrivers' sockets must be between 3 and 40 mm across.")
+        if not p.bought_socket <= p.bought_handle <= 80:
+            raise ValueError("The bought screwdrivers' handles must be at least as wide as their sockets (and at most 80 mm).")
         if not 3 <= p.bought_depth <= 150:
             raise ValueError("The bought screwdrivers' holes must be between 3 and 150 mm deep.")
     left, right, front, back = base_extent(p)
@@ -445,8 +445,8 @@ def describe(p: BitHolderParams) -> str:
     if n["small"]:
         parts.append(f"{n['small']} printed {p.small_diameter:g} mm handle{'s' if n['small'] != 1 else ''}")
     if n["bought"]:
-        parts.append(f"{n['bought']} bought screwdriver{'s' if n['bought'] != 1 else ''} (shaft down, "
-                     f"{p.bought_shaft:g} mm holes, {p.bought_depth:g} mm deep)")
+        parts.append(f"{n['bought']} bought screwdriver{'s' if n['bought'] != 1 else ''} (upright, "
+                     f"{p.bought_socket:g} mm sockets for the handle, {p.bought_depth:g} mm deep)")
     ncols = len({round(hh[1], 3) for hh in holes})
     handles = (f" Beside them, level with the bits' base ({base_height(p):g} mm high), a block for " + ", ".join(parts)
                + f", in {ncols} column{'s' if ncols != 1 else ''} (from the back: bought, large, small)." if parts else "")

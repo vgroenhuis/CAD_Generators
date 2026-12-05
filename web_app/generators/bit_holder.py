@@ -39,7 +39,7 @@ def _params(
 	large_handles: int = Query(DEFAULT.large_handles), large_diameter: float = Query(DEFAULT.large_diameter),
 	small_handles: int = Query(DEFAULT.small_handles), small_diameter: float = Query(DEFAULT.small_diameter),
 	handle_clearance: float = Query(DEFAULT.handle_clearance), handle_depth: float = Query(DEFAULT.handle_depth),
-	bought: int = Query(DEFAULT.bought), bought_shaft: float = Query(DEFAULT.bought_shaft),
+	bought: int = Query(DEFAULT.bought), bought_socket: float = Query(DEFAULT.bought_socket),
 	bought_handle: float = Query(DEFAULT.bought_handle), bought_depth: float = Query(DEFAULT.bought_depth),
 	handle_columns: int = Query(DEFAULT.handle_columns),
 ) -> BitHolderParams:
@@ -56,12 +56,12 @@ def _params(
 	if not large_handles + small_handles + bought:
 		handle_clearance, handle_columns = DEFAULT.handle_clearance, DEFAULT.handle_columns
 	if not bought:
-		bought_shaft, bought_handle, bought_depth = DEFAULT.bought_shaft, DEFAULT.bought_handle, DEFAULT.bought_depth
+		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
 		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, bit_length=bit_length, web=web,
 		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
-		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_shaft=bought_shaft,
+		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
 		bought_handle=bought_handle, bought_depth=bought_depth, handle_columns=handle_columns)
 	try:
 		validate(p)
