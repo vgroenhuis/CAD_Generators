@@ -34,7 +34,8 @@ def _params(
 	hole_size: float = Query(DEFAULT.hole_size), hole_depth: float = Query(DEFAULT.hole_depth),
 	bit_length: float = Query(DEFAULT.bit_length), web: float = Query(DEFAULT.web),
 	lid_thickness: float = Query(DEFAULT.lid_thickness), lid_wall: float = Query(DEFAULT.lid_wall),
-	hinge_pin: float = Query(DEFAULT.hinge_pin), font_size: float = Query(DEFAULT.font_size),
+	hinge_pin: float = Query(DEFAULT.hinge_pin), pin_fit: float = Query(DEFAULT.pin_fit),
+	pin_play: float = Query(DEFAULT.pin_play), font_size: float = Query(DEFAULT.font_size),
 	label_depth: float = Query(DEFAULT.label_depth),
 	large_handles: int = Query(DEFAULT.large_handles), large_diameter: float = Query(DEFAULT.large_diameter),
 	small_handles: int = Query(DEFAULT.small_handles), small_diameter: float = Query(DEFAULT.small_diameter),
@@ -59,7 +60,7 @@ def _params(
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
 		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, bit_length=bit_length, web=web,
-		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
+		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
 		bought_handle=bought_handle, bought_depth=bought_depth, handle_columns=handle_columns)

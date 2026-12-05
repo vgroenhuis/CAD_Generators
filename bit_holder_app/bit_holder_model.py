@@ -55,8 +55,6 @@ LID_GAP = 1.0  # mm, the lid's top over the bits' tops
 HINGE_GAP = 0.5  # mm between the lid's back wall and the knuckles; and between neighbouring knuckles
 HINGE_INSET = 4.0  # mm, the hinge's ends from the lid's sides
 KNUCKLES = 5  # base, lid, base, lid, base
-PIN_FIT = 0.15  # mm on the diameter: the base's knuckles hold the pin
-PIN_PLAY = 0.45  # mm on the diameter: the lid's knuckles turn on it
 LEDGE_EXTRA = 3.0  # mm of ledge beyond where the open lid rests on it
 LIP = (24.0, 5.0, 2.5)  # mm, the lid's front lip: width, how far it stands out, thickness
 SIDE_GAP = 1.5  # mm between the lid's side and the screwdriver block
@@ -76,6 +74,8 @@ class BitHolderParams:
     lid_thickness: float = 2.0
     lid_wall: float = 1.6
     hinge_pin: float = 2.0  # mm, a rod (or a piece of 1.75 mm filament)
+    pin_fit: float = 0.0  # mm added to the pin's diameter in the base's knuckles (they hold it)
+    pin_play: float = 0.2  # mm added in the lid's knuckles (they turn on it)
     font_size: float = 4.0
     label_depth: float = 0.6  # engraved (0: no labels)
     large_handles: int = 2
@@ -150,7 +150,7 @@ def bit_positions(p: BitHolderParams) -> list[list[tuple[float, float]]]:
 
 
 def knuckle_radius(p: BitHolderParams) -> float:
-    return max(3.5, (p.hinge_pin + PIN_PLAY) / 2 + 1.6)
+    return max(3.5, (p.hinge_pin + max(p.pin_play, p.pin_fit)) / 2 + 1.6)
 
 
 def hinge_axis(p: BitHolderParams) -> tuple[float, float]:
@@ -272,6 +272,8 @@ def validate(p: BitHolderParams) -> None:
         raise ValueError("The lid's top and walls must be between 1.2 and 10 mm thick.")
     if not 1 <= p.hinge_pin <= 6:
         raise ValueError("The hinge pin must be between 1 and 6 mm across.")
+    if not -0.5 <= p.pin_fit <= 1 or not -0.5 <= p.pin_play <= 1:
+        raise ValueError("The hinge pin's clearances must be between -0.5 and 1 mm.")
     if p.label_depth > 0:
         if not 2.5 <= p.font_size <= 15:
             raise ValueError("The font size must be between 2.5 and 15 mm.")
@@ -357,7 +359,7 @@ def build_base(p: BitHolderParams):
     for x0, x1, kind in knuckle_spans(p):
         if kind == "base":
             base = base + _along_x(x0, x1, knuckle)
-    pin = _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + PIN_FIT) / 2))
+    pin = _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + p.pin_fit) / 2))
     base = base - pin
     filling = None
     if p.label_depth > 0:
@@ -390,7 +392,7 @@ def build_lid(p: BitHolderParams):
     for x0, x1, kind in knuckle_spans(p):
         if kind == "lid":
             lid = lid + _along_x(x0, x1, knuckle)
-    lid = lid - _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + PIN_PLAY) / 2))
+    lid = lid - _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + p.pin_play) / 2))
     return lid
 
 
