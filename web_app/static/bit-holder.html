@@ -58,8 +58,8 @@
 	<main>
 		<div class="controls">
 			<h3>Bits (under the lid)</h3>
-			<label for="labels">Sizes (one sector each)</label>
-			<input type="text" autocomplete="off" id="labels" title="The sizes' labels, separated by commas; each gets a sector of the carousel, the first at the front.">
+			<label for="labels">Sizes (one row each)</label>
+			<input type="text" autocomplete="off" id="labels" title="The sizes' labels, separated by commas; each gets a row of bits, the first at the back.">
 			<div class="row">
 				<div><label for="bits">Bits per size</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="bits" title="How many bits of each size."></div>
@@ -72,7 +72,6 @@
 				<div><label for="bit_length">Bit length (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="bit_length" title="The lid clears the bits' tops."></div>
 			</div>
-			<label class="check" title="One sector without bits: turn the lid's window over it and all bits are covered."><input type="checkbox" id="closed_sector"> Empty sector to close the lid</label>
 
 			<h3>Screwdrivers (not covered)</h3>
 			<div class="row">
@@ -110,14 +109,14 @@
 			<div class="row">
 				<div><label for="lid_thickness">Lid (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="lid_thickness" title="The lid's top."></div>
-				<div><label for="lid_wall">Skirt (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="lid_wall" title="The lid's skirt round the bits."></div>
+				<div><label for="lid_wall">Walls (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="lid_wall" title="The lid's walls."></div>
 			</div>
 			<div class="row">
-				<div><label for="pin_diameter">Pin (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="pin_diameter" title="The pin the lid turns on."></div>
-				<div><label for="post_diameter">Post (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="post_diameter" title="The post under the lid's hub."></div>
+				<div><label for="hinge_pin">Hinge pin (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="hinge_pin" title="The hinge pin's diameter: a piece of 1.75 mm filament, or a steel rod."></div>
+				<div><label for="web">Web (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="web" title="Between neighbouring bit holes."></div>
 			</div>
 			<div class="row">
 				<div><label for="font_size">Font (mm)</label>
@@ -125,17 +124,12 @@
 				<div><label for="label_depth">Label depth (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="label_depth" title="Engraved, and filled by a separate body for a second colour; 0: no labels."></div>
 			</div>
-			<div class="row">
-				<div><label for="web">Web (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="web" title="Between the bit holes, at least."></div>
-				<div></div>
-			</div>
 
 			<h3>View</h3>
 			<label class="check"><input type="checkbox" id="assembled_view"> Assembled (lid on, with bits)</label>
-			<div id="turn-row">
-				<label for="lid_turn">Turn the lid: <span id="lid_turn_name"></span></label>
-				<input type="range" id="lid_turn" min="0" max="9" step="1" value="0">
+			<div id="open-row">
+				<label for="lid_open">Open the lid: <span id="lid_open_value">0</span>&deg;</label>
+				<input type="range" id="lid_open" min="0" max="110" step="1" value="0">
 			</div>
 
 			<button id="generate-btn">Generate</button>
@@ -144,7 +138,7 @@
 
 			<div id="status">Loading…</div>
 			<div id="summary"></div>
-			<div class="hint">Saved in print orientation: the base as it stands, the lid upside down beside it. Base, lid and labels are separate objects in the 3MF.</div>
+			<div class="hint">Saved in print orientation: the base as it stands, the lid upside down in front of it. The hinge pin is a piece of filament, pushed in from the side. Base, lid and labels are separate objects in the 3MF.</div>
 		</div>
 		<div class="viewer">
 			<div class="viewer-placeholder" id="viewer-placeholder">No model generated yet.</div>

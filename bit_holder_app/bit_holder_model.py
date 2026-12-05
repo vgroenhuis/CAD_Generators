@@ -1,29 +1,29 @@
 """
     Bit holder: a stand for 1/4" (6.35 mm) hex bits and the screwdrivers that take them.
 
-    The bits stand upright in a round carousel at the front, a sector per size (all sectors the
-    same angle), and are covered by a lid that turns on a pin in the middle; a window in the lid,
-    one sector wide and open to the rim, shows one size at a time. One sector is left empty
-    (`closed_sector`): turn the window over it and all bits are covered. Behind the carousel a
-    taller block holds the screwdrivers upright in round holes: printed handles (two sizes, such
-    as the Screwdriver Handle generator's 22 mm and 14 mm ones) bottom first, and bought
-    screwdrivers (e.g. Wera) shaft first, their handles above the block. The lid doesn't cover
-    the screwdrivers.
+    The bits stand upright in a grid, a row per size (front to back; the first size at the
+    back), the size's label engraved at the row's left end. A lid hinged along the back edge
+    covers them: it opens upwards, swinging back over the hinge, and rests open (leaning back
+    on a ledge behind the hinge, about 110 degrees open). Beside the bits (to the right) a
+    taller block holds screwdrivers upright in round holes, not covered by the lid: printed
+    handles (two sizes, such as the Screwdriver Handle generator's 22 mm and 14 mm ones) bottom
+    first, and bought screwdrivers (e.g. Wera) shaft first, their handles above the block.
 
-    Two parts, printed without supports:
-      * the base, as it stands: a flat foot whose front is round around the carousel;
-          - per size `bits` hexagonal holes (`hole_size` across flats, `hole_depth` deep) in rows
-            on circles, as many to a row as fit (`web` between the holes at least); every sector
-            the same, the rows of all sectors on the same circles;
-          - the sizes' labels (`labels`) engraved radially between the pin and the bits, filled
-            by a separate body (for a second colour; optional);
-          - a post with a pin in the middle for the lid;
-          - the screwdriver block, as high as its deepest hole needs, the holes in rows (the
-            small ones in front, the bought screwdrivers at the back), as many to a row as fit
-            the base's width;
-      * the lid, upside down (its top on the bed): a disc over the bits' tops with a skirt
-        round the bits down to just above the base, a hub that sits on the post round the pin,
-        and the window.
+    Two parts, printed without supports, and a hinge pin:
+      * the base, as it stands:
+          - per size a row of `bits` hexagonal holes (`hole_size` across flats, `hole_depth`
+            deep; their flats face their neighbours in the row), `web` between neighbours;
+          - the sizes' labels (`labels`), engraved, filled by a separate body (for a second
+            colour; optional);
+          - behind the bits a ledge with the hinge's outer knuckles and the middle one;
+          - the screwdriver block, as high as its deepest hole needs, the holes in columns
+            (front to back; the small ones on the left, the bought screwdrivers on the right),
+            as many to a column as fit;
+      * the lid, upside down (its top on the bed): a box over the bits (`bit_length` tall bits
+        standing `hole_depth` deep) that rests on the base, with two knuckles at the back on
+        45 degree gussets, and a lip at the front to lift it by;
+      * the hinge pin: a piece of 1.75 mm filament (`hinge_pin`), pushed through the knuckles
+        from the side. The base's knuckles hold it tightly, the lid's turn on it.
 
     Can also be run standalone:  python bit_holder_app/bit_holder_model.py --out bit_holder.step
 """
@@ -35,8 +35,8 @@ import math
 from dataclasses import dataclass
 
 from build123d import (
-    Align, Axis, Circle, Color, Compound, Part, Polygon, Pos, Rectangle, RegularPolygon, Rot, chamfer, export_step, extrude,
-    fillet,
+    Align, Circle, Color, Compound, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
+    RegularPolygon, Rot, export_step, extrude,
 )
 
 from cad_common.text import printable_text
@@ -45,34 +45,35 @@ BASE_COLOUR = Color(0.35, 0.55, 0.82)
 LID_COLOUR = Color(0.85, 0.35, 0.2)
 LABEL_COLOUR = Color(0.95, 0.95, 0.95)
 BIT_COLOUR = Color(0.55, 0.57, 0.6)
-HANDLE_COLOUR = Color(0.3, 0.3, 0.32)
 
 FLOOR = 1.2  # mm under the bit and screwdriver holes
-LID_GAP = 1.0  # mm, the lid over the bits' tops and its skirt around them
-SKIRT_GAP = 0.6  # mm between the skirt's bottom and the base
-RIM = 1.0  # mm of base around the lid
-PIN_CLEARANCE = 0.3  # mm on the diameter, the lid's hub on the pin
-HUB_HEIGHT = 4.0  # mm, the lid's hub under the disc
-HUB_WALL = 2.0  # mm around the pin
-LABEL_GAP = 1.5  # mm between the post and the labels, and between the labels and the bits
+MARGIN = 1.5  # mm between the bits (and labels) and the lid's walls
+LABEL_GAP = 2.0  # mm between a label and its row's first bit
+LID_GAP = 1.0  # mm, the lid's top over the bits' tops
+HINGE_GAP = 0.5  # mm between the lid's back wall and the knuckles; and between neighbouring knuckles
+HINGE_INSET = 4.0  # mm, the hinge's ends from the lid's sides
+KNUCKLES = 5  # base, lid, base, lid, base
+PIN_FIT = 0.15  # mm on the diameter: the base's knuckles hold the pin
+PIN_PLAY = 0.45  # mm on the diameter: the lid's knuckles turn on it
+LEDGE_EXTRA = 3.0  # mm of ledge beyond where the open lid rests on it
+LIP = (24.0, 5.0, 2.5)  # mm, the lid's front lip: width, how far it stands out, thickness
+SIDE_GAP = 1.5  # mm between the lid's side and the screwdriver block
 HANDLE_GAP = 3.0  # mm between neighbouring screwdriver holes (their handles, for bought ones)
 BLOCK_MARGIN = 2.5  # mm between the screwdriver holes and the block's sides
-BACK_CORNER = 6.0  # mm, the base's back corners
+CORNER = 4.0  # mm, the base's vertical corners
 
 
 @dataclass
 class BitHolderParams:
-    labels: str = "PH00, PH0, PH1, PH2, PH3, PZ1, PZ2, SL4.0, SL3.0"  # the sizes, a sector each
+    labels: str = "PH00, PH0, PH1, PH2, PH3, PZ1, PZ2, SL4.0, SL3.0"  # the sizes, a row each
     bits: int = 8  # per size
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
     bit_length: float = 25.0  # the lid clears their tops
-    web: float = 1.6  # mm between the bit holes, at least
-    closed_sector: bool = True  # an empty sector, to close the lid over all bits
+    web: float = 1.6  # mm between neighbouring bit holes
     lid_thickness: float = 2.0
-    lid_wall: float = 1.6  # the skirt
-    pin_diameter: float = 5.0
-    post_diameter: float = 10.0
+    lid_wall: float = 1.6
+    hinge_pin: float = 1.75  # mm, a piece of filament (or a steel rod)
     font_size: float = 4.0
     label_depth: float = 0.6  # engraved (0: no labels)
     large_handles: int = 3
@@ -93,113 +94,94 @@ def label_list(p: BitHolderParams) -> list[str]:
     return [s.strip() for s in p.labels.split(",") if s.strip()]
 
 
-def sectors(p: BitHolderParams) -> int:
-    return len(label_list(p)) + (1 if p.closed_sector else 0)
+def hole_corners(p: BitHolderParams) -> float:
+    """The bit holes across corners (front to back)."""
+    return 2 * p.hole_size / math.sqrt(3)
 
 
-def sector_angle(p: BitHolderParams) -> float:
-    """Degrees."""
-    return 360.0 / sectors(p)
+def pitch_x(p: BitHolderParams) -> float:
+    return p.hole_size + p.web
 
 
-def hole_radius(p: BitHolderParams) -> float:
-    """To the bit holes' corners."""
-    return p.hole_size / math.sqrt(3)
-
-
-def pitch(p: BitHolderParams) -> float:
-    """Least distance between the bit holes' centres."""
-    return 2 * hole_radius(p) + p.web
+def pitch_y(p: BitHolderParams) -> float:
+    return hole_corners(p) + p.web
 
 
 def _text(p: BitHolderParams, s: str):
     return printable_text(s, p.font_size, align=(Align.MIN, Align.CENTER))
 
 
-def _text_length(p: BitHolderParams, s: str) -> float:
-    bb = _text(p, s).bounding_box()
-    return bb.max.X
-
-
-def label_start(p: BitHolderParams) -> float:
-    """Radius where the labels start: clear of the post, and where the sector is wide enough."""
+def label_width(p: BitHolderParams) -> float:
+    """Room for the labels, their gap to the bits included (0 without labels)."""
     if p.label_depth <= 0:
-        return p.post_diameter / 2
-    theta = math.radians(sector_angle(p))
-    return max(p.post_diameter / 2 + LABEL_GAP, (p.font_size + 1.0) / (2 * math.tan(theta / 2)) if theta < math.pi else 0.0)
+        return 0.0
+    return max(_text(p, s).bounding_box().max.X for s in label_list(p)) + LABEL_GAP
 
 
-def label_end(p: BitHolderParams) -> float:
-    if p.label_depth <= 0 or not label_list(p):
-        return p.post_diameter / 2
-    return label_start(p) + max(_text_length(p, s) for s in label_list(p))
-
-
-def _fits(r: float, theta: float, d: float) -> int:
-    """How many holes at least d apart fit in a row at radius r across a sector of theta
-    radians (the rows of the neighbouring sectors continuing at the same spacing)."""
-    if d >= 2 * r:
-        return 0
-    return int(theta / (2 * math.asin(d / (2 * r))) + 1e-9)
-
-
-def bit_rows(p: BitHolderParams) -> list[tuple[float, int, int]]:
-    """Per row of a sector, from the middle out: its radius, how many holes fit in it (the
-    angular spacing is sector / that) and how many it holds."""
-    theta = math.radians(sector_angle(p))
-    d = pitch(p)
-    r = label_end(p) + LABEL_GAP + hole_radius(p)
-    rows, left = [], p.bits
-    while left > 0:
-        k = _fits(r, theta, d)
-        if k == 0:
-            r += 0.5
-            continue
-        n = min(k, left)
-        rows.append((r, k, n))
-        left -= n
-        r += d
-    return rows
-
-
-def bit_positions(p: BitHolderParams, sector: int) -> list[tuple[float, float, float]]:
-    """(x, y, angle in degrees) of the holes of a sector; sector 0 points to the front (-Y), the
-    others follow anticlockwise (seen from above)."""
-    a0 = -90.0 + sector * sector_angle(p)
-    out = []
-    for r, k, n in bit_rows(p):
-        step = sector_angle(p) / k
-        for j in range(n):
-            a = a0 + (j - (n - 1) / 2) * step
-            out.append((r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), a))
-    return out
-
-
-def bits_radius(p: BitHolderParams) -> float:
-    """To the outermost bit holes' corners."""
-    return bit_rows(p)[-1][0] + hole_radius(p)
-
-
-def skirt_inner(p: BitHolderParams) -> float:
-    return bits_radius(p) + LID_GAP
-
-
-def lid_radius(p: BitHolderParams) -> float:
-    return skirt_inner(p) + p.lid_wall
-
-
-def carousel_radius(p: BitHolderParams) -> float:
-    return lid_radius(p) + RIM
+def lid_size(p: BitHolderParams) -> tuple[float, float, float]:
+    """The lid's outside: width (X), depth (Y) and height over the base (Z)."""
+    grid_w = (p.bits - 1) * pitch_x(p) + p.hole_size
+    grid_d = (len(label_list(p)) - 1) * pitch_y(p) + hole_corners(p)
+    w = 2 * (p.lid_wall + MARGIN) + label_width(p) + grid_w
+    d = 2 * (p.lid_wall + MARGIN) + grid_d
+    h = p.bit_length - p.hole_depth + LID_GAP + p.lid_thickness
+    return w, d, h
 
 
 def base_height(p: BitHolderParams) -> float:
-    """The carousel's top."""
+    """The base's top under the bits and the lid."""
     return FLOOR + p.hole_depth
 
 
-def lid_bottom(p: BitHolderParams) -> float:
-    """The underside of the lid's disc (in place)."""
-    return base_height(p) + p.bit_length - p.hole_depth + LID_GAP
+def bit_positions(p: BitHolderParams) -> list[list[tuple[float, float]]]:
+    """Per size (the first at the back), its holes' centres. The lid is centred on the origin."""
+    w, d, _ = lid_size(p)
+    x0 = -w / 2 + p.lid_wall + MARGIN + label_width(p) + p.hole_size / 2
+    y0 = d / 2 - p.lid_wall - MARGIN - hole_corners(p) / 2
+    return [[(x0 + j * pitch_x(p), y0 - i * pitch_y(p)) for j in range(p.bits)] for i in range(len(label_list(p)))]
+
+
+def knuckle_radius(p: BitHolderParams) -> float:
+    return max(3.5, (p.hinge_pin + PIN_PLAY) / 2 + 1.6)
+
+
+def hinge_axis(p: BitHolderParams) -> tuple[float, float]:
+    """(y, z) of the hinge's axis (along X)."""
+    _, d, _ = lid_size(p)
+    k = knuckle_radius(p)
+    return d / 2 + HINGE_GAP + k, base_height(p) + k
+
+
+def open_angle(p: BitHolderParams) -> float:
+    """Degrees: the open lid rests on the ledge with its top's back edge."""
+    k = knuckle_radius(p)
+    _, _, h = lid_size(p)
+    a, b = k + HINGE_GAP, h - k  # the top's back edge, in front of and above the axis
+    # (a sin t + b cos t) = -k: where it comes down to the ledge
+    r, phi = math.hypot(a, b), math.atan2(a, b)
+    return math.degrees(phi + math.acos(-k / r))
+
+
+def ledge_back(p: BitHolderParams) -> float:
+    """y of the base's back."""
+    k = knuckle_radius(p)
+    _, _, h = lid_size(p)
+    t = math.radians(open_angle(p))
+    reach = -(k + HINGE_GAP) * math.cos(t) + (h - k) * math.sin(t)  # behind the axis, where it rests
+    return hinge_axis(p)[0] + max(reach, k) + LEDGE_EXTRA
+
+
+def knuckle_spans(p: BitHolderParams) -> list[tuple[float, float, str]]:
+    """(x from, x to, 'base' or 'lid') of the knuckles."""
+    w, _, _ = lid_size(p)
+    length = w - 2 * HINGE_INSET
+    seg = (length - (KNUCKLES - 1) * HINGE_GAP) / KNUCKLES
+    x = -length / 2
+    out = []
+    for i in range(KNUCKLES):
+        out.append((x, x + seg, "base" if i % 2 == 0 else "lid"))
+        x += seg + HINGE_GAP
+    return out
 
 
 def block_height(p: BitHolderParams) -> float:
@@ -210,7 +192,7 @@ def block_height(p: BitHolderParams) -> float:
 
 
 def _handle_items(p: BitHolderParams) -> list[tuple[str, float, float, float]]:
-    """(kind, hole diameter, spacing diameter, depth), in the order they're placed (front first)."""
+    """(kind, hole diameter, spacing diameter, depth), in the order they're placed."""
     small = p.small_diameter + p.handle_clearance
     large = p.large_diameter + p.handle_clearance
     return ([("small", small, small, p.handle_depth)] * p.small_handles
@@ -218,38 +200,50 @@ def _handle_items(p: BitHolderParams) -> list[tuple[str, float, float, float]]:
             + [("bought", p.bought_shaft, p.bought_handle, p.bought_depth)] * p.bought)
 
 
-def handle_layout(p: BitHolderParams) -> tuple[float, float, list[tuple[str, float, float, float, float]]]:
-    """The base's width, its back (y) and the screwdriver holes: (kind, x, y, hole diameter, depth)."""
-    width = 2 * carousel_radius(p)
+def base_extent(p: BitHolderParams) -> tuple[float, float, float, float]:
+    """The base's left, right, front and back."""
+    w, d, _ = lid_size(p)
+    right = w / 2
+    holes = handle_layout(p)
+    if holes:
+        right = max(x + s / 2 for _, x, _, _, _, s in holes) + BLOCK_MARGIN - HANDLE_GAP / 2
+    return -w / 2, right, -d / 2, ledge_back(p)
+
+
+def handle_layout(p: BitHolderParams) -> list[tuple[str, float, float, float, float, float]]:
+    """The screwdriver holes: (kind, x, y, hole diameter, depth, spacing diameter), in columns
+    from left to right, each from the front to the back."""
+    w, d, _ = lid_size(p)
     items = _handle_items(p)
-    if items:
-        width = max(width, max(s for _, _, s, _ in items) + HANDLE_GAP + 2 * BLOCK_MARGIN)
-    usable = width - 2 * BLOCK_MARGIN
-    rows: list[list] = []
+    if not items:
+        return []
+    front, back = -d / 2, ledge_back(p)
+    usable = max(back - front - 2 * BLOCK_MARGIN, max(s for _, _, s, _ in items) + HANDLE_GAP)
+    cols: list[list] = []
     for item in items:
-        row_width = sum(s + HANDLE_GAP for _, _, s, _ in rows[-1]) if rows else 0
-        if not rows or row_width + item[2] + HANDLE_GAP > usable + 1e-9:
-            rows.append([])
-        rows[-1].append(item)
-    y = carousel_radius(p) + BLOCK_MARGIN - HANDLE_GAP / 2
+        used = sum(s + HANDLE_GAP for _, _, s, _ in cols[-1]) if cols else 0
+        if not cols or used + item[2] + HANDLE_GAP > usable + 1e-9:
+            cols.append([])
+        cols[-1].append(item)
+    x = w / 2 + SIDE_GAP + BLOCK_MARGIN - HANDLE_GAP / 2
+    mid = (front + back) / 2
     holes = []
-    for row in rows:
-        depth = max(s for _, _, s, _ in row) + HANDLE_GAP
-        x = -sum(s + HANDLE_GAP for _, _, s, _ in row) / 2
-        for kind, d, s, dep in row:
-            holes.append((kind, x + (s + HANDLE_GAP) / 2, y + depth / 2, d, dep))
-            x += s + HANDLE_GAP
-        y += depth
-    back = y + BLOCK_MARGIN - HANDLE_GAP / 2 if rows else carousel_radius(p) + BACK_CORNER
-    return width, back, holes
+    for col in cols:
+        cw = max(s for _, _, s, _ in col) + HANDLE_GAP
+        y = mid - sum(s + HANDLE_GAP for _, _, s, _ in col) / 2
+        for kind, dia, s, dep in col:
+            holes.append((kind, x + cw / 2, y + (s + HANDLE_GAP) / 2, dia, dep, s))
+            y += s + HANDLE_GAP
+        x += cw
+    return holes
 
 
 # ---- checks ---------------------------------------------------------------------------------
 
 def validate(p: BitHolderParams) -> None:
     names = label_list(p)
-    if not 1 <= len(names) <= 24:
-        raise ValueError("Give between 1 and 24 sizes (labels), separated by commas.")
+    if not 1 <= len(names) <= 30:
+        raise ValueError("Give between 1 and 30 sizes (labels), separated by commas.")
     if any(len(s) > 8 for s in names):
         raise ValueError("A label can be at most 8 characters long.")
     if not 1 <= p.bits <= 40:
@@ -263,19 +257,23 @@ def validate(p: BitHolderParams) -> None:
     if not 0.8 <= p.web <= 20:
         raise ValueError("The web between the bit holes must be between 0.8 and 20 mm.")
     if not 1.2 <= p.lid_thickness <= 10 or not 1.2 <= p.lid_wall <= 10:
-        raise ValueError("The lid and its skirt must be between 1.2 and 10 mm thick.")
-    if not 2 <= p.pin_diameter <= 20:
-        raise ValueError("The pin must be between 2 and 20 mm across.")
-    if not p.post_diameter >= p.pin_diameter + PIN_CLEARANCE + 2 * HUB_WALL - 0.01:
-        raise ValueError(f"The post must be at least {p.pin_diameter + PIN_CLEARANCE + 2 * HUB_WALL:g} mm across "
-                         "(the pin, and the lid's hub around it, sit on it).")
+        raise ValueError("The lid's top and walls must be between 1.2 and 10 mm thick.")
+    if not 1 <= p.hinge_pin <= 6:
+        raise ValueError("The hinge pin must be between 1 and 6 mm across.")
     if p.label_depth > 0:
         if not 2.5 <= p.font_size <= 15:
             raise ValueError("The font size must be between 2.5 and 15 mm.")
+        if p.font_size > pitch_y(p):
+            raise ValueError(f"The font size can be at most {pitch_y(p):.1f} mm (the rows' spacing).")
         if not 0.2 <= p.label_depth <= p.hole_depth:
             raise ValueError("The labels must be at least 0.2 mm deep (and at most as deep as the bit holes); 0: no labels.")
     elif p.label_depth < 0:
         raise ValueError("The label depth can't be negative.")
+    w, _, h = lid_size(p)
+    if (w - 2 * HINGE_INSET - (KNUCKLES - 1) * HINGE_GAP) / KNUCKLES < 3:
+        raise ValueError("The lid is too narrow for its hinge: more bits per size.")
+    if h - knuckle_radius(p) < 2 * knuckle_radius(p) + 3:
+        raise ValueError("The lid is too low for its hinge: longer bits or shallower holes.")
     if not (0 <= p.large_handles <= 20 and 0 <= p.small_handles <= 20 and 0 <= p.bought <= 20):
         raise ValueError("The numbers of screwdrivers must be between 0 and 20.")
     if p.large_handles and not 5 <= p.large_diameter <= 80 or p.small_handles and not 5 <= p.small_diameter <= 80:
@@ -291,55 +289,57 @@ def validate(p: BitHolderParams) -> None:
             raise ValueError("The bought screwdrivers' handles must be at least as wide as their holes (and at most 80 mm).")
         if not 3 <= p.bought_depth <= 150:
             raise ValueError("The bought screwdrivers' holes must be between 3 and 150 mm deep.")
-    if carousel_radius(p) > 250:
-        raise ValueError("The carousel would be more than 500 mm across: fewer sizes or bits.")
+    left, right, front, back = base_extent(p)
+    if max(right - left, back - front) > 600:
+        raise ValueError("The holder would be more than 600 mm long: fewer sizes, bits or screwdrivers.")
 
 
 # ---- the parts ------------------------------------------------------------------------------
 
-def _hex(p: BitHolderParams, x: float, y: float, a: float, size: float | None = None):
-    r = (size or p.hole_size) / math.sqrt(3)
-    return Pos(x, y) * Rot(0, 0, a) * RegularPolygon(r, 6)
+def _hex(p: BitHolderParams, x: float, y: float, size: float | None = None):
+    """A hexagon with flats facing +-X."""
+    return Pos(x, y) * Rot(0, 0, 30) * RegularPolygon((size or p.hole_size) / math.sqrt(3), 6)
 
 
 def _labels(p: BitHolderParams):
-    """The labels' outline (faces), radial along each sector's middle, reading outwards."""
-    faces = []
-    for i, s in enumerate(label_list(p)):
-        a = -90.0 + i * sector_angle(p)
-        faces.append(Rot(0, 0, a) * Pos(label_start(p), 0) * _text(p, s))
-    return faces
+    w, _, _ = lid_size(p)
+    x = -w / 2 + p.lid_wall + MARGIN
+    return [Pos(x, row[0][1]) * _text(p, s) for s, row in zip(label_list(p), bit_positions(p))]
 
 
-def footprint(p: BitHolderParams):
-    width, back, _ = handle_layout(p)
-    front = carousel_radius(p)
-    face = Pos(0, (back - front) / 2) * Rectangle(width, back + front)
-    rf = min(front, width / 2 - 0.05)
-    face = fillet(face.vertices().group_by(Axis.Y)[0], rf)
-    face = fillet(face.vertices().group_by(Axis.Y)[-1], BACK_CORNER)
-    return face
+def _rounded(x0: float, x1: float, y0: float, y1: float, r: float):
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2) * (RectangleRounded(x1 - x0, y1 - y0, r) if r > 0.01
+                                                 else Rectangle(x1 - x0, y1 - y0))
+
+
+def _along_x(x0: float, x1: float, profile):
+    """Extrude a profile drawn in the YZ plane (x: y, y: z) from x0 to x1."""
+    return Pos(x0, 0, 0) * extrude(Plane.YZ * profile, amount=x1 - x0)
 
 
 def build_base(p: BitHolderParams):
-    """The base as it stands, carousel centred on the origin; and the labels' filling (or None)."""
+    """The base as it stands; and the labels' filling (or None)."""
     hb = base_height(p)
-    base = extrude(footprint(p), amount=hb)
-    width, back, holes = handle_layout(p)
+    left, right, front, back = base_extent(p)
+    base = extrude(_rounded(left, right, front, back, CORNER), amount=hb)
+    holes = handle_layout(p)
     if holes:
-        y0 = carousel_radius(p)
-        block = Pos(0, (y0 + back) / 2) * Rectangle(width, back - y0)
-        block = extrude(block, amount=block_height(p)) & extrude(footprint(p), amount=block_height(p))
+        w, _, _ = lid_size(p)
+        hb2 = block_height(p)
+        block = extrude(_rounded(w / 2 + SIDE_GAP, right, front, back, CORNER), amount=hb2)
         base = base + block
-        base = base - [Pos(x, y, FLOOR + (block_height(p) - FLOOR - dep)) * extrude(Circle(d / 2), amount=dep + 1)
-                       for _, x, y, d, dep in holes]
-    cuts = [_hex(p, x, y, a) for s in range(len(label_list(p))) for x, y, a in bit_positions(p, s)]
+        base = base - [Pos(x, y, hb2 - dep) * extrude(Circle(dia / 2), amount=dep + 1) for _, x, y, dia, dep, _ in holes]
+    cuts = [_hex(p, x, y) for row in bit_positions(p) for x, y in row]
     base = base - [Pos(0, 0, FLOOR) * extrude(c, amount=p.hole_depth + 1) for c in cuts]
-    # The post, and the pin on it, up to just under the lid's top.
-    top = lid_bottom(p) - HUB_HEIGHT
-    base = base + Pos(0, 0, hb - 0.01) * extrude(Circle(p.post_diameter / 2), amount=top - hb + 0.01)
-    pin = Pos(0, 0, top - 0.01) * extrude(Circle(p.pin_diameter / 2), amount=HUB_HEIGHT + p.lid_thickness - 0.4)
-    base = base + chamfer(pin.edges().sort_by(Axis.Z)[-1], min(0.6, p.pin_diameter / 6))  # a lead-in for the hub
+    # The hinge's base knuckles: a cylinder on a block down to the ledge, with the pin's hole.
+    ay, az = hinge_axis(p)
+    k = knuckle_radius(p)
+    knuckle = Pos(ay, az) * Circle(k) + Pos(ay, hb + k / 2) * Rectangle(2 * k, k + 0.02)
+    for x0, x1, kind in knuckle_spans(p):
+        if kind == "base":
+            base = base + _along_x(x0, x1, knuckle)
+    pin = _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + PIN_FIT) / 2))
+    base = base - pin
     filling = None
     if p.label_depth > 0:
         text = _labels(p)
@@ -348,40 +348,40 @@ def build_base(p: BitHolderParams):
     return base, filling
 
 
-def build_lid(p: BitHolderParams, angle: float = 0.0):
-    """The lid in place (closed onto the base), its window over the sector at `angle` degrees
-    from the front (-Y), anticlockwise."""
-    z0 = lid_bottom(p)
-    rl, ri = lid_radius(p), skirt_inner(p)
-    lid = Pos(0, 0, z0) * extrude(Circle(rl), amount=p.lid_thickness)
-    zs = base_height(p) + SKIRT_GAP
-    lid = lid + Pos(0, 0, zs) * extrude(Circle(rl) - Circle(ri), amount=z0 - zs + 0.01)
-    hub = p.pin_diameter + PIN_CLEARANCE + 2 * HUB_WALL
-    lid = lid + Pos(0, 0, z0 - HUB_HEIGHT) * extrude(Circle(hub / 2), amount=HUB_HEIGHT + 0.01)
-    lid = lid - Pos(0, 0, z0 - HUB_HEIGHT - 1) * extrude(Circle((p.pin_diameter + PIN_CLEARANCE) / 2),
-                                                          amount=HUB_HEIGHT + p.lid_thickness + 2)
-    # The window: the sector, from the hub out, through the disc and the skirt.
-    half = math.radians(sector_angle(p) / 2)
-    far = rl * 2 + 10
-    wedge = Polygon((0, 0), (-far * math.sin(half), -far * math.cos(half)), (far * math.sin(half), -far * math.cos(half)),
-                    align=None)  # anticlockwise, so it extrudes up
-    wedge = wedge - Circle(hub / 2 + 0.5)
-    lid = lid - Rot(0, 0, angle) * Pos(0, 0, zs - 1) * extrude(wedge, amount=z0 - zs + p.lid_thickness + 2)
+def build_lid(p: BitHolderParams):
+    """The lid closed onto the base."""
+    hb = base_height(p)
+    w, d, h = lid_size(p)
+    t = p.lid_wall
+    lid = Pos(0, 0, hb) * extrude(Rectangle(w, d), amount=h)
+    lid = lid - Pos(0, 0, hb - 1) * extrude(Rectangle(w - 2 * t, d - 2 * t), amount=h + 1 - p.lid_thickness)
+    # The lip to lift it by, at the top's front edge (on the bed when printed).
+    lw, lo, lt = LIP
+    lid = lid + Pos(0, -d / 2 - lo / 2, hb + h - lt) * extrude(Rectangle(lw, lo + 0.02), amount=lt)
+    # Knuckles: a cylinder round the axis on a gusset from the back wall, its top at 45 degrees
+    # (so it prints upside down without supports), with the pin's hole.
+    ay, az = hinge_axis(p)
+    k = knuckle_radius(p)
+    yb = d / 2
+    ty, tz = ay + k / math.sqrt(2), az + k / math.sqrt(2)  # where the gusset's slope touches the knuckle
+    gusset = Polygon((yb - 0.01, hb), (ay, hb), (ty, tz), (yb - 0.01, tz + ty - yb), align=None)
+    knuckle = Pos(ay, az) * Circle(k) + gusset
+    for x0, x1, kind in knuckle_spans(p):
+        if kind == "lid":
+            lid = lid + _along_x(x0, x1, knuckle)
+    lid = lid - _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + PIN_PLAY) / 2))
     return lid
 
 
 def build_bits(p: BitHolderParams):
     """Plain hexagonal bits in every hole, for the page's assembled view (not in the files)."""
-    solids = []
-    for s in range(len(label_list(p))):
-        for x, y, a in bit_positions(p, s):
-            solids.append(Pos(0, 0, FLOOR) * extrude(_hex(p, x, y, a, 6.35), amount=p.bit_length))
-    return solids
+    return [Pos(0, 0, FLOOR) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length)
+            for row in bit_positions(p) for x, y in row]
 
 
 def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
-    """Base and lid in print orientation side by side (the lid upside down, its top on the bed),
-    or assembled: the lid in place, its window over the first size, and bits in the holes."""
+    """Base and lid in print orientation side by side (the lid upside down, its top on the bed,
+    in front of the base), or assembled: the lid closed, bits in the holes."""
     validate(p)
     base, filling = build_base(p)
     base = Part(base.wrapped)
@@ -397,9 +397,12 @@ def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
         bits.label, bits.color = "bits", BIT_COLOUR
         children.append(bits)
     else:
-        width, _, _ = handle_layout(p)
-        top = lid_bottom(p) + p.lid_thickness
-        lid = Pos(width / 2 + lid_radius(p) + 10, 0, top) * Rot(180, 0, 0) * lid
+        # Turned over about X: the top on the bed, the knuckles at the far side (away from the base).
+        _, d, h = lid_size(p)
+        top = base_height(p) + h
+        front = base_extent(p)[2]
+        lid = Rot(180, 0, 0) * Pos(0, 0, -top) * lid  # top at z = 0, upside down; y mirrored
+        lid = Pos(0, front - 10 - (d / 2 + LIP[1]), 0) * lid  # 10 mm in front of the base
     lid = Part(lid.wrapped)
     lid.label, lid.color = "lid", LID_COLOUR
     children.insert(1, lid)
@@ -413,9 +416,10 @@ def build_bit_holder_assembled(p: BitHolderParams) -> Compound:
 
 def describe(p: BitHolderParams) -> str:
     names = label_list(p)
-    rows = bit_rows(p)
-    width, back, holes = handle_layout(p)
-    n = {k: sum(1 for h in holes if h[0] == k) for k in ("small", "large", "bought")}
+    w, d, h = lid_size(p)
+    left, right, front, back = base_extent(p)
+    holes = handle_layout(p)
+    n = {k: sum(1 for hh in holes if hh[0] == k) for k in ("small", "large", "bought")}
     parts = []
     if n["large"]:
         parts.append(f"{n['large']} printed {p.large_diameter:g} mm handle{'s' if n['large'] != 1 else ''}")
@@ -424,25 +428,24 @@ def describe(p: BitHolderParams) -> str:
     if n["bought"]:
         parts.append(f"{n['bought']} bought screwdriver{'s' if n['bought'] != 1 else ''} (shaft down, "
                      f"{p.bought_shaft:g} mm holes, {p.bought_depth:g} mm deep)")
-    handles = (f"; behind it a {block_height(p):g} mm high block for " + ", ".join(parts)) if parts else ""
-    closed = ", plus an empty one to close the lid over all bits" if p.closed_sector else ""
-    return (f"{len(names)} sizes x {p.bits} bits = {len(names) * p.bits} bits in a carousel "
-            f"{2 * carousel_radius(p):.0f} mm across: a {sector_angle(p):.1f} degree sector per size{closed}, "
-            f"rows of {', '.join(str(nn) for _, _, nn in rows)} bits; holes {p.hole_size:g} mm across flats, "
-            f"{p.hole_depth:g} mm deep{handles}. The base is {width:.0f} x {back + carousel_radius(p):.0f} mm. "
-            f"The lid turns on the pin; its window shows one size. Print the base as it stands and the lid "
-            f"upside down, without supports.")
+    handles = (f" Beside them a {block_height(p):g} mm high block for " + ", ".join(parts) + ".") if parts else ""
+    return (f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits = {len(names) * p.bits} bits, a row per size, in hexagonal holes "
+            f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
+            f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
+            f"The base is {right - left:.0f} x {back - front:.0f} mm. Hinge pin: a {p.hinge_pin:g} mm rod "
+            f"(e.g. filament) {w - 2 * HINGE_INSET:.0f} mm long. Print the base as it stands and the lid upside down, "
+            f"without supports.")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Bit holder with a turning lid (STEP)")
+    ap = argparse.ArgumentParser(description="Bit holder with a hinged lid (STEP)")
     d = BitHolderParams()
     for name, value in vars(d).items():
         if isinstance(value, bool):
             ap.add_argument(f"--{name.replace('_', '-')}", action=argparse.BooleanOptionalAction, default=value)
         else:
             ap.add_argument(f"--{name.replace('_', '-')}", type=type(value), default=value)
-    ap.add_argument("--assembled", action="store_true", help="the lid in place, bits in the holes")
+    ap.add_argument("--assembled", action="store_true", help="the lid closed, bits in the holes")
     ap.add_argument("--out", default="bit_holder.step")
     a = ap.parse_args()
     p = BitHolderParams(**{name: getattr(a, name) for name in vars(d)})

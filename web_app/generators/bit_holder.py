@@ -1,5 +1,5 @@
-"""API routes for the Bit Holder generator (a carousel for hex bits under a turning lid, and a
-block for screwdrivers): defaults, a summary, glTF previews (in print orientation, and assembled
+"""API routes for the Bit Holder generator (hex bits in rows under a hinged lid, and a block for
+screwdrivers): defaults, a summary, glTF previews (in print orientation, and assembled
 with bits), 3MF and STEP.
 
 Built models and their files are cached (see web_app/model_cache.py); the default is made
@@ -11,7 +11,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from bit_holder_app.bit_holder_model import (
-	BitHolderParams, build_bit_holder, build_bit_holder_assembled, describe, label_list, sector_angle, validate,
+	BitHolderParams, build_bit_holder, build_bit_holder_assembled, describe, hinge_axis, label_list, open_angle, validate,
 )
 from web_app.exports import download_response, glb_bytes, glb_response, step_bytes, threemf_bytes
 from web_app.model_cache import ModelCache, warm as warm_entry
@@ -33,9 +33,8 @@ def _params(
 	labels: str = Query(DEFAULT.labels, max_length=200), bits: int = Query(DEFAULT.bits),
 	hole_size: float = Query(DEFAULT.hole_size), hole_depth: float = Query(DEFAULT.hole_depth),
 	bit_length: float = Query(DEFAULT.bit_length), web: float = Query(DEFAULT.web),
-	closed_sector: bool = Query(DEFAULT.closed_sector), lid_thickness: float = Query(DEFAULT.lid_thickness),
-	lid_wall: float = Query(DEFAULT.lid_wall), pin_diameter: float = Query(DEFAULT.pin_diameter),
-	post_diameter: float = Query(DEFAULT.post_diameter), font_size: float = Query(DEFAULT.font_size),
+	lid_thickness: float = Query(DEFAULT.lid_thickness), lid_wall: float = Query(DEFAULT.lid_wall),
+	hinge_pin: float = Query(DEFAULT.hinge_pin), font_size: float = Query(DEFAULT.font_size),
 	label_depth: float = Query(DEFAULT.label_depth),
 	large_handles: int = Query(DEFAULT.large_handles), large_diameter: float = Query(DEFAULT.large_diameter),
 	small_handles: int = Query(DEFAULT.small_handles), small_diameter: float = Query(DEFAULT.small_diameter),
@@ -59,8 +58,7 @@ def _params(
 		bought_shaft, bought_handle, bought_depth = DEFAULT.bought_shaft, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
 		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, bit_length=bit_length, web=web,
-		closed_sector=closed_sector, lid_thickness=lid_thickness, lid_wall=lid_wall, pin_diameter=pin_diameter,
-		post_diameter=post_diameter, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
+		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_shaft=bought_shaft,
 		bought_handle=bought_handle, bought_depth=bought_depth)
@@ -99,9 +97,10 @@ def defaults_route() -> dict:
 
 @router.get("/info")
 def info_route(p: BitHolderParams = Depends(_params)) -> dict:
-	# For the page's assembled view: the sectors' angle (degrees) and how many there are.
-	return {"summary": describe(p), "sector_angle": sector_angle(p), "sizes": label_list(p),
-	        "closed_sector": p.closed_sector}
+	# For the page's assembled view: the hinge's axis (along X; CAD y and z, mm) and how far the
+	# lid opens (degrees).
+	hy, hz = hinge_axis(p)
+	return {"summary": describe(p), "hinge_y": hy, "hinge_z": hz, "open_angle": open_angle(p)}
 
 
 @router.get("/preview.glb")
@@ -111,7 +110,7 @@ def preview_glb(p: BitHolderParams = Depends(_params)):
 
 @router.get("/assembled.glb")
 def assembled_glb(p: BitHolderParams = Depends(_params)):
-	"""The lid in place over the base, bits in the holes (not in the files)."""
+	"""The lid closed onto the base, bits in the holes (not in the files)."""
 	try:
 		return glb_response(assembled_cache.file(_key(p), p, "glb", GLB["glb"]))
 	except ValueError as exc:

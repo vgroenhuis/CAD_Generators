@@ -8,14 +8,13 @@ import { showViewerError } from "./error-banner.js";
 const API = "api/bit-holder";
 const FIELDS = ["bits", "hole_size", "hole_depth", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
 	"handle_clearance", "handle_depth", "bought", "bought_shaft", "bought_handle", "bought_depth", "lid_thickness", "lid_wall",
-	"pin_diameter", "post_diameter", "font_size", "label_depth", "web"];
+	"hinge_pin", "font_size", "label_depth", "web"];
 const INTEGER_FIELDS = ["bits", "large_handles", "small_handles", "bought"];
 const SIGNED_FIELDS = [];
 const labelsInput = document.getElementById("labels");
-const closedInput = document.getElementById("closed_sector");
 const assembledInput = document.getElementById("assembled_view");
-const turnInput = document.getElementById("lid_turn");
-const turnName = document.getElementById("lid_turn_name");
+const openInput = document.getElementById("lid_open");
+const openValue = document.getElementById("lid_open_value");
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
 const downloadBtn = document.getElementById("download-btn");
@@ -93,7 +92,7 @@ function parseNumber(text, signed) {
 }
 
 function readParams() {
-	const params = { labels: labelsInput.value, closed_sector: closedInput.checked };
+	const params = { labels: labelsInput.value };
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
 		const label = document.querySelector(`label[for="${id}"]`).textContent;
@@ -124,21 +123,25 @@ function fitCameraToObject(object) {
 
 const gltfLoader = new GLTFLoader();
 
-// Assembled view: the lid turns about the carousel's axis (CAD z, through the origin), its window
-// over the size the slider names; the last position of a holder with an empty sector closes it.
-let sectorInfo = { sector_angle: 36, sizes: [], closed_sector: true };
+// Assembled view: the lid opens about the hinge's axis (along CAD x, at CAD y and z from the
+// summary, mm). The lid node lies in the CAD frame (z up) below the glTF's root node, in metres.
+let hinge = { hinge_y: 0, hinge_z: 0, open_angle: 110 };
 
-function updateTurn() {
-	const n = sectorInfo.sizes.length + (sectorInfo.closed_sector ? 1 : 0);
-	turnInput.max = String(Math.max(0, n - 1));
-	if (Number(turnInput.value) > n - 1) turnInput.value = "0";
-	const i = Number(turnInput.value);
-	turnName.textContent = i < sectorInfo.sizes.length ? sectorInfo.sizes[i] : "closed";
-	document.getElementById("turn-row").hidden = !assembledInput.checked;
+function updateOpen() {
+	openInput.max = String(Math.floor(hinge.open_angle));
+	if (Number(openInput.value) > hinge.open_angle) openInput.value = openInput.max;
+	const angle = Number(openInput.value);
+	openValue.textContent = String(angle);
+	document.getElementById("open-row").hidden = !assembledInput.checked;
 	const lid = currentModel?.getObjectByName("lid");
-	if (lid && assembledInput.checked) lid.rotation.z = (i * sectorInfo.sector_angle * Math.PI) / 180;  // the lid is in the CAD frame (z up) below the root node
+	if (!lid || !assembledInput.checked) return;
+	const y = hinge.hinge_y / 1000, z = hinge.hinge_z / 1000;
+	const m = new THREE.Matrix4().makeTranslation(0, y, z)
+		.multiply(new THREE.Matrix4().makeRotationX((-angle * Math.PI) / 180))
+		.multiply(new THREE.Matrix4().makeTranslation(0, -y, -z));
+	m.decompose(lid.position, lid.quaternion, lid.scale);
 }
-turnInput.addEventListener("input", updateTurn);
+openInput.addEventListener("input", updateOpen);
 
 canvas.title = "Drag to rotate, scroll to zoom, double-click to fit the model in view.";
 canvas.addEventListener("dblclick", () => currentModel && fitCameraToObject(currentModel));
@@ -166,7 +169,7 @@ async function onGenerate() {
 		}
 		const infoData = await info.json();
 		summaryEl.textContent = infoData.summary;
-		sectorInfo = infoData;
+		hinge = infoData;
 		const assembled = assembledInput.checked;
 		const response = await fetchWithProgress(`${API}/${assembled ? "assembled" : "preview"}.glb?${query}`, setStatus);
 		if (!response.ok) {
@@ -185,7 +188,7 @@ async function onGenerate() {
 			}
 		});
 		scene.add(currentModel);
-		updateTurn();
+		updateOpen();
 		if (!cameraFitted) {
 			fitCameraToObject(currentModel);
 			cameraFitted = true;
@@ -229,9 +232,8 @@ for (const id of FIELDS) {
 labelsInput.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") onGenerate();
 });
-closedInput.addEventListener("change", onGenerate);
 assembledInput.addEventListener("change", () => {
-	updateTurn();
+	updateOpen();
 	onGenerate();
 });
 
@@ -241,8 +243,7 @@ loadDefaults(API)
 		const fromUrl = new URLSearchParams(location.search);
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		labelsInput.value = fromUrl.has("labels") ? fromUrl.get("labels") : defaults.labels;
-		closedInput.checked = fromUrl.has("closed_sector") ? fromUrl.get("closed_sector") === "true" : defaults.closed_sector;
-		updateTurn();
+		updateOpen();
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);
 		}
