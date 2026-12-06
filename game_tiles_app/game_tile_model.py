@@ -1933,6 +1933,21 @@ def _laser_cover(gap: float) -> Part:
     return Part(cover.wrapped)
 
 
+BEAM_ARROW = (1.2, 3.6, 3.5, 0.6)  # mm, the red arrow on the cover's top along the beam: shaft width, head width, head length, depth
+
+
+def _beam_arrow() -> Part:
+    """A red arrow inlaid in the cover's top (in place, tile coordinates), along the beam (+X)
+    over the module, between the screws."""
+    shaft, head_w, head_len, depth = BEAM_ARROW
+    top = BEAM_HEIGHT + LASER_COVER_TOP
+    x0, x1 = LASER_FRONT[0] + 2.0, LASER_HOUSING - 1.0
+    xh = x1 - head_len
+    outline = Polygon((x0, -shaft / 2), (xh, -shaft / 2), (xh, -head_w / 2), (x1, 0), (xh, head_w / 2), (xh, shaft / 2),
+                      (x0, shaft / 2), align=None)
+    return Part((Pos(0, 0, top - depth) * extrude(outline, amount=depth)).wrapped)
+
+
 def _keycap() -> Part:
     """A plain Cherry MX keycap (1u), upside down as printed: flat top on the bed (z = 0), the
     skirt and the stem with its cross socket pointing up, so it needs no supports. The sides
@@ -2003,7 +2018,9 @@ def _laser_holder(c: Ctx) -> Design:
     zb = BEAM_HEIGHT
     top = LASER_COVER_TOP
     y_edge = float(outline_points(c.p)[:, 1].max())
-    loose = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0) * _laser_cover(c.p.cover_gap)
+    flip = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0)  # the cover printed top down
+    arrow = _beam_arrow()
+    loose = flip * (_laser_cover(c.p.cover_gap) - arrow)
     y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
     cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
     y_low = float(outline_points(c.p)[:, 1].min())
@@ -2013,7 +2030,8 @@ def _laser_holder(c: Ctx) -> Design:
         return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
                       loose=[(name, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped)) for name, s in _laser_assembly(c)])
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                  loose=[("steel", Part(loose.wrapped)), ("red", Part(cap.wrapped)), ("steel", Part(plug.wrapped))])
+                  loose=[("steel", Part(loose.wrapped)), ("red", Part((flip * arrow).wrapped)), ("red", Part(cap.wrapped)),
+                         ("steel", Part(plug.wrapped))])
 
 
 def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
@@ -2030,7 +2048,8 @@ def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
     zc = LASER_FLOOR + cell_r
     top_rear = zb + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE
     cx = cav_x0 + MX_BELOW / 2
-    cover = _laser_cover(c.p.cover_gap)  # on the module: the screws clamp it, the gap stays
+    arrow = _beam_arrow()
+    cover = _laser_cover(c.p.cover_gap) - arrow  # on the module: the screws clamp it, the gap stays
     # The plug as printed has its length along X and its height along Y: turn it upright into the slot.
     plug = _cell_plug(c.p.cell_rib, c.p.cell_rib_width)
     plug = plug.moved(Location(Plane(origin=(slot_x0 + 0.1, 0, zc + CELL_PLUG), x_dir=(0, 1, 0), z_dir=(1, 0, 0))))
@@ -2040,7 +2059,7 @@ def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
     switch = (_box(cx - 6.9, cx + 6.9, -6.9, 6.9, top_rear - 5.0, top_rear)
               + _box(cx - 7.3, cx + 7.3, -7.3, 7.3, top_rear, top_rear + 5.0))
     cap = Pos(cx, 0, top_rear + 5.0 + KEYCAP[1]) * Rot(180, 0, 0) * _keycap()
-    return [("steel", cover), ("steel", plug), ("light_grey", cell), ("gold", Part((module - lens).wrapped)),
+    return [("steel", Part(cover.wrapped)), ("red", arrow), ("steel", plug), ("light_grey", cell), ("gold", Part((module - lens).wrapped)),
             ("red", Part(lens.wrapped)), ("black", switch), ("red", cap)]
 
 
@@ -2664,7 +2683,9 @@ def colors_used(p: TileParams) -> list[str]:
     for layer in design.layers:
         if layer.color not in names and (layer.region is not None or layer.solids):
             names.append(layer.color)
-    names += [name for name, _ in design.edge if name not in names]
+    for name, _ in design.edge + design.loose:
+        if name not in names:
+            names.append(name)
     if p.tile_type not in CONNECTOR_TYPES and p.base_colour and p.base_colour != design.base:
         names = [p.base_colour] + [n for n in names if n != p.base_colour]
     return names
