@@ -19,6 +19,7 @@
 	.controls { width: 280px; padding: 16px 20px; border-right: 1px solid #3a3f45; overflow-y: auto; box-sizing: border-box; }
 	.controls label { display: block; margin-top: 12px; font-size: 13px; color: #c0c4c9; }
 	.controls h3 { font-size: 13px; margin: 20px 0 0 0; color: #8fb4e8; font-weight: 600; }
+	.controls h4 { font-size: 12px; margin: 14px 0 0 0; color: #a0a5ab; font-weight: 600; }
 	.controls .row { display: flex; gap: 8px; }
 	.controls .row[hidden] { display: none; }
 	.controls .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e8e8e8; }
@@ -82,42 +83,46 @@
 				<div></div>
 			</div>
 
-			<h3>Screwdrivers (not covered)</h3>
+			<h3>Screwdriver handles (not covered)</h3>
+			<h4>Dimensions</h4>
 			<div class="row">
 				<div><label for="handle_columns">Columns</label>
-				<input type="text" inputmode="numeric" autocomplete="off" id="handle_columns" title="The screwdrivers stand in this many columns, each from the back: the Wera ones, the large handles, the small handles (dealt out over the columns in turn)."></div>
-				<div><label for="column_gap">Column gap (mm)</label>
+				<input type="text" inputmode="numeric" autocomplete="off" id="handle_columns" title="The handles stand in this many columns, each from the back: the Wera ones, the large handles, the small handles (dealt out over the columns in turn)."></div>
+				<div><label for="column_gap">Gap (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="column_gap" title="Between the lid and the first column, and between the columns: measured between their widest handles or holes."></div>
 			</div>
 			<div class="row">
-				<div><label for="large_handles">Large handles</label>
+				<div><label for="handle_clearance">Clearance (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="handle_clearance" title="Added to the printed (large and small) handles' diameters for their holes."></div>
+				<div><label for="handle_depth">Depth (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="handle_depth" title="The printed (large and small) handles' holes."></div>
+			</div>
+			<h4>Large handles</h4>
+			<div class="row">
+				<div><label for="large_handles">Number</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="large_handles" title="Printed handles, e.g. 22 mm Screwdriver Handles; stored bottom first."></div>
 				<div><label for="large_diameter">Diameter (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="large_diameter" title="The large handles' largest diameter (knurl, cap)."></div>
 			</div>
+			<h4>Small handles</h4>
 			<div class="row">
-				<div><label for="small_handles">Small handles</label>
+				<div><label for="small_handles">Number</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="small_handles" title="Printed handles, e.g. 14 mm Screwdriver Handles; stored bottom first."></div>
 				<div><label for="small_diameter">Diameter (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="small_diameter" title="The small handles' largest diameter."></div>
 			</div>
+			<h4>Wera handles</h4>
 			<div class="row">
-				<div><label for="handle_clearance">Clearance (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="handle_clearance" title="Added to the handles' diameters for their holes."></div>
-				<div><label for="handle_depth">Depth (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="handle_depth" title="The printed handles' holes."></div>
-			</div>
-			<div class="row">
-				<div><label for="bought">Wera</label>
-				<input type="text" inputmode="numeric" autocomplete="off" id="bought" title="Bought screwdrivers (e.g. Wera), stored upright: the end of the handle in a socket."></div>
+				<div><label for="bought">Number</label>
+				<input type="text" inputmode="numeric" autocomplete="off" id="bought" title="Wera (or other bought) screwdrivers, stored upright: the end of the handle in a socket."></div>
 				<div><label for="bought_socket">Socket (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="bought_socket" title="The socket for the end of the handle (Wera: 20 mm): measure it and add some clearance."></div>
 			</div>
 			<div class="row">
 				<div><label for="bought_handle">Handle (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="bought_handle" title="The bought screwdrivers' handles' largest diameter (above the socket): sets the spacing."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="bought_handle" title="The handles' largest diameter (above the socket): sets the spacing."></div>
 				<div><label for="bought_depth">Depth (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="bought_depth" title="The bought screwdrivers' holes."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="bought_depth" title="The sockets' depth."></div>
 			</div>
 
 			<h3>Lid, labels and details</h3>
