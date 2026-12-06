@@ -37,7 +37,7 @@ def _params(
 	lid_thickness: float = Query(DEFAULT.lid_thickness), lid_wall: float = Query(DEFAULT.lid_wall),
 	hinge_pin: float = Query(DEFAULT.hinge_pin), pin_fit: float = Query(DEFAULT.pin_fit),
 	pin_play: float = Query(DEFAULT.pin_play), font_size: float = Query(DEFAULT.font_size),
-	label_depth: float = Query(DEFAULT.label_depth),
+	label_depth: float = Query(DEFAULT.label_depth), label_raise: float = Query(DEFAULT.label_raise),
 	large_handles: int = Query(DEFAULT.large_handles), large_diameter: float = Query(DEFAULT.large_diameter),
 	small_handles: int = Query(DEFAULT.small_handles), small_diameter: float = Query(DEFAULT.small_diameter),
 	handle_clearance: float = Query(DEFAULT.handle_clearance), handle_depth: float = Query(DEFAULT.handle_depth),
@@ -48,7 +48,7 @@ def _params(
 	labels = ", ".join(label_list(BitHolderParams(labels=labels)))  # one cache entry however it's spaced
 	# Settings that don't matter for this holder take their defaults: one cache entry.
 	if label_depth <= 0:
-		font_size = DEFAULT.font_size
+		font_size, label_raise = DEFAULT.font_size, DEFAULT.label_raise
 	if not large_handles:
 		large_diameter = DEFAULT.large_diameter
 	if not small_handles:
@@ -61,7 +61,7 @@ def _params(
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
 		labels=labels, bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
-		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, large_handles=large_handles,
+		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, label_raise=label_raise, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
 		bought_handle=bought_handle, bought_depth=bought_depth, handle_columns=handle_columns)

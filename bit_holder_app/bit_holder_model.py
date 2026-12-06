@@ -19,7 +19,7 @@
             a round relief (`hole_relief` across) at each corner, as in the Screwdriver Handle's
             socket: a printed hexagon's corners come out rounded and a bit's are sharp;
           - the sizes' labels (`labels`), engraved, filled by a separate body (for a second
-            colour; optional);
+            colour; optional) that stands `label_raise` above the top;
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
           - the screwdriver block, as high as its deepest hole needs (and the bits' part as
             high), the holes in columns (each from the back: bought, large, small);
@@ -79,8 +79,9 @@ class BitHolderParams:
     hinge_pin: float = 2.0  # mm, a rod (or a piece of 1.75 mm filament)
     pin_fit: float = 0.0  # mm added to the pin's diameter in the base's knuckles (they hold it)
     pin_play: float = 0.2  # mm added in the lid's knuckles (they turn on it)
-    font_size: float = 4.0
+    font_size: float = 5.5
     label_depth: float = 0.6  # engraved (0: no labels)
+    label_raise: float = 0.2  # mm the labels' filling stands above the top
     large_handles: int = 2
     large_diameter: float = 22.0  # printed handle (its largest diameter)
     small_handles: int = 4
@@ -287,6 +288,10 @@ def validate(p: BitHolderParams) -> None:
             raise ValueError(f"The font size can be at most {pitch_y(p):.1f} mm (the rows' spacing).")
         if not 0.2 <= p.label_depth <= p.hole_depth:
             raise ValueError("The labels must be at least 0.2 mm deep (and at most as deep as the bit holes); 0: no labels.")
+        if not 0 <= p.label_raise <= 2:
+            raise ValueError("The labels can stand between 0 (flush) and 2 mm above the top.")
+        if p.label_raise >= LID_GAP + p.bit_length - p.hole_depth:
+            raise ValueError("The raised labels would reach the lid.")
     elif p.label_depth < 0:
         raise ValueError("The label depth can't be negative.")
     w, _, h = lid_size(p)
@@ -384,7 +389,7 @@ def build_base(p: BitHolderParams):
     if p.label_depth > 0:
         text = _labels(p)
         tools += [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth + 1) for t in text]
-        filling = [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth) for t in text]
+        filling = [Pos(0, 0, hb - p.label_depth) * extrude(t, amount=p.label_depth + p.label_raise) for t in text]
     base = base - tools
     return base, filling
 
