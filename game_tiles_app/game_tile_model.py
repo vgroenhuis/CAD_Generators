@@ -75,7 +75,7 @@ class TileParams:
     cell_rib: float = 0.1  # laser holder only: how far the cell plug's crush ribs press into the slot's ends (interference)
     cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
     cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
-    keycap_clearance: float = 0.4  # laser holder only: the keycap's stem this much smaller than the switch's 7.6 x 5.8 mm opening
+    keycap_clearance: float = 0.3  # laser holder only: the keycap's stem this much smaller than the switch's 7.6 x 5.8 mm opening
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -2768,7 +2768,7 @@ def main() -> None:
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
-    ap.add_argument("--keycap-clearance", type=float, default=0.4, help="laser holder: keycap stem smaller than the switch's opening (mm)")
+    ap.add_argument("--keycap-clearance", type=float, default=0.3, help="laser holder: keycap stem smaller than the switch's opening (mm)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
