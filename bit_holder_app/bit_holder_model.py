@@ -46,7 +46,7 @@ from build123d import (
 from cad_common.text import printable_text
 
 BASE_COLOUR = Color(0.35, 0.55, 0.82)
-LID_COLOUR = Color(0.85, 0.35, 0.2)
+LID_COLOUR = Color(0.95, 0.95, 0.95)  # white: the QR code needs a light background
 LABEL_COLOUR = Color(0.95, 0.95, 0.95)
 LID_MARK_COLOUR = Color(0.06, 0.06, 0.06)  # the QR code and the note on the lid's top
 LID_TITLE_COLOUR = Color(0.85, 0.1, 0.08)  # the title above the QR code
@@ -97,7 +97,7 @@ class BitHolderParams:
     handle_columns: int = 2  # each from the back: bought, large, small
     lid_url: str = "https://closer.ram.eemcs.utwente.nl/bits/"  # a QR code on the lid's top ("": none)
     lid_title: str = "Read first"  # red, above the QR code
-    lid_note: str = "Password: screwed"  # black, below it
+    lid_note: str = "screwed"  # black, below it
     column_gap: float = 1.0  # mm between the lid and the first column, and between columns (their widest handles)
 
 
