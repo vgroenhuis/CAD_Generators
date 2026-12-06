@@ -89,8 +89,8 @@ class BitHolderParams:
     handle_clearance: float = 1.0  # on the diameter
     handle_depth: float = 25.0  # the printed handles' holes
     bought: int = 2  # screwdrivers stored upright, handle down, e.g. Wera
-    bought_socket: float = 20.0  # mm, their sockets' diameter (the handle's end, plus clearance)
-    bought_handle: float = 20.0  # mm, their handles' diameter: sets the spacing
+    bought_socket: float = 22.0  # mm, their sockets' diameter (the handle's end, plus clearance)
+    bought_handle: float = 22.0  # mm, their handles' diameter: sets the spacing
     bought_depth: float = 30.0  # their holes' depth
     handle_columns: int = 2  # each from the back: bought, large, small
     column_gap: float = 1.0  # mm between the lid and the first column, and between columns (their widest handles)
