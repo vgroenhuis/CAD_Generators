@@ -6,8 +6,8 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/game-tiles";
 // Input ids = query parameter names.
-const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance"];
-const INTEGER_FIELDS = ["count", "seed"];
+const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance"];
+const INTEGER_FIELDS = ["count", "seed", "mask_count"];
 // The rough top and the hills: empty means the type's own (sent as -1), shown as the placeholder.
 const SURFACE_FIELDS = ["rough_depth", "rough_size", "hill_height"];
 const typeSelect = document.getElementById("tile_type");
@@ -259,7 +259,12 @@ async function updateMirror() {
 		const gltf = await new Promise((resolve, reject) => gltfLoader.parse(buffer, "", resolve, reject));
 		if (model !== currentModel || query !== mirrorQuery) return;  // replaced meanwhile
 		gltf.scene.traverse((child) => {
-			if (child.isMesh) child.material = new THREE.MeshStandardMaterial({ color: 0xe6f0f6, metalness: 0.15, roughness: 0.1 });
+			if (!child.isMesh) return;
+			// A mask keeps its own colours (white plate, black pattern); a mirror looks silvery.
+			const mask = /mask/i.test(child.name || "") || /mask/i.test(child.parent?.name || "");
+			child.material = mask
+				? new THREE.MeshStandardMaterial({ color: child.material.color, metalness: 0.0, roughness: 0.6 })
+				: new THREE.MeshStandardMaterial({ color: 0xe6f0f6, metalness: 0.15, roughness: 0.1 });
 		});
 		if (mirrorModel) mirrorModel.removeFromParent();
 		mirrorModel = gltf.scene;
@@ -350,7 +355,7 @@ async function onGenerate() {
 		downloadBtn.disabled = false;
 		downloadStepBtn.disabled = false;
 		setStatus(`Generated, ${info.colors.length} colours. Drag to rotate.`);
-		mirrorQuery = params.tile_type === "mirror_holder" ? query.toString() : null;
+		mirrorQuery = ["mirror_holder", "mask_holder"].includes(params.tile_type) ? query.toString() : null;
 		updateMirror();
 		showMeshStats(query, mine);
 	} catch (exc) {
@@ -479,9 +484,12 @@ function updateTypeFields() {
 	const connector = typeSelect.value.startsWith("connector");
 	document.getElementById("tile-row").hidden = connector;
 	document.getElementById("connector-row").hidden = !connector;
-	document.getElementById("mirror-row").hidden = typeSelect.value !== "mirror_holder";
-	document.getElementById("mirror-show-row").hidden = typeSelect.value !== "mirror_holder";
-	document.getElementById("mirror-colour-row").hidden = typeSelect.value !== "mirror_holder";
+	const holder = ["mirror_holder", "mask_holder"].includes(typeSelect.value);
+	document.getElementById("mirror-row").hidden = !holder;
+	document.getElementById("mirror-show-row").hidden = !holder;
+	document.getElementById("mirror-colour-row").hidden = !holder;
+	document.getElementById("mask-row").hidden = typeSelect.value !== "mask_holder";
+	document.getElementById("show-mirror-text").textContent = typeSelect.value === "mask_holder" ? "Show the mask" : "Show the mirror";
 	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;

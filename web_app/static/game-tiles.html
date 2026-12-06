@@ -103,12 +103,17 @@
 				<div><label for="mirror_handle">Handle height (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="mirror_handle" title="The top of the upright handle behind the disc, above the tile's top (default 40 mm: level with the disc's top; higher poles hide the tags of pieces behind). Put the disc in with its mirror side away from the handle. 0: no handle."></div>
 			</div>
+			<div class="row" id="mask-row" hidden>
+				<div><label for="mask_count">Masks</label>
+				<input type="text" inputmode="numeric" autocomplete="off" id="mask_count" title="Example masks printed beside the tile (face down), each with a random absorber pattern; the Variation number gives other patterns. 0 to 6."></div>
+				<div></div>
+			</div>
 			<div class="row" id="mirror-colour-row" hidden>
 				<div><label for="mirror_colour">Handle top colour</label>
 				<select id="mirror_colour" title="The top 10 mm of the handle in its own colour, to tell mirrors apart (e.g. by focal length)."></select></div>
 			</div>
 			<div class="row" id="mirror-show-row" hidden>
-				<label class="check" title="Show the acrylic disc in its slot (preview only: it is not in the downloaded files)"><input type="checkbox" id="show_mirror"> Show the mirror</label>
+				<label class="check" title="Show the acrylic disc (or the first mask) in its slot (preview only: it is not in the downloaded files)"><input type="checkbox" id="show_mirror"> <span id="show-mirror-text">Show the mirror</span></label>
 			</div>
 			<div class="row" id="laser-row" hidden>
 				<div><label for="cell_rib">Plug ribs (mm)</label>

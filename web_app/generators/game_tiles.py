@@ -98,6 +98,7 @@ def _params(
 	mirror_rib: float = Query(TileParams.mirror_rib, ge=0, le=100),  # mirror holder only
 	mirror_handle: float = Query(TileParams.mirror_handle, ge=0, le=1000),  # mirror holder only
 	mirror_colour: str = Query(TileParams.mirror_colour, max_length=20),  # mirror holder only
+	mask_count: int = Query(TileParams.mask_count, ge=0, le=100),  # mask holder only
 	cell_rib: float = Query(TileParams.cell_rib, ge=-1, le=10),  # laser holder only
 	cell_rib_width: float = Query(TileParams.cell_rib_width, ge=0, le=100),
 	cover_gap: float = Query(TileParams.cover_gap, ge=0, le=100),
@@ -122,14 +123,16 @@ def _params(
 		rough_size = -1.0  # also when there is no rough top to size
 	if hill_height < 0 or hill_height == own_hills[0]:
 		hill_height = -1.0
-	if tile_type != "mirror_holder":
+	if tile_type not in ("mirror_holder", "mask_holder"):
 		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
+	if tile_type != "mask_holder":
+		mask_count = DEFAULT.mask_count
 	if tile_type != "laser_holder":
 		cell_rib, cell_rib_width, cover_gap = DEFAULT.cell_rib, DEFAULT.cell_rib_width, DEFAULT.cover_gap
 		keycap_clearance = DEFAULT.keycap_clearance
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
-				   cell_rib, cell_rib_width, cover_gap, keycap_clearance)
+				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -138,7 +141,7 @@ def _params(
 
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
-LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance")
+LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance")
 
 
 def _key(p: TileParams) -> tuple:
@@ -259,9 +262,10 @@ def _mirror_glb(p: TileParams) -> bytes:
 
 @router.get("/mirror.glb")
 def mirror_glb(p: TileParams = Depends(_params)):
-	"""The mirror holder's acrylic discs where they stand, to show with the tile (preview only)."""
-	if p.tile_type != "mirror_holder":
-		raise HTTPException(status_code=400, detail="Only the mirror holder holds a mirror.")
+	"""The mirror holder's acrylic discs (or the mask holder's first masks) where they stand, to
+	show with the tile (preview only)."""
+	if p.tile_type not in ("mirror_holder", "mask_holder"):
+		raise HTTPException(status_code=400, detail="Only the mirror and mask holders hold a mirror or mask.")
 	return glb_response(_mirror_glb(p))
 
 

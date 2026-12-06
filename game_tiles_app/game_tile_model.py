@@ -72,6 +72,7 @@ class TileParams:
     mirror_rib: float = 0.32  # mirror holder only: how far its crush ribs stand out of the slot's walls (0: none, glue the disc)
     mirror_handle: float = 40.0  # mirror holder only: the top of the handle behind the disc above the tile's top (0: no handle)
     mirror_colour: str = "blue"  # mirror holder only: colour of the handle's top (MIRROR_CAP), to tell mirrors apart
+    mask_count: int = 3  # mask holder only: example masks (random patterns) printed beside the tile
     cell_rib: float = 0.1  # laser holder only: how far the cell plug's crush ribs press into the slot's ends (interference)
     cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
     cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
@@ -1711,13 +1712,29 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # hides no tags of pieces behind it)
 
 
+# A mask, like an EUV reticle: a reflective plate (white) with an absorber pattern (black) on a
+# grid, standing in a straight slot in a longer cradle (mask_holder); printed flat beside the tile.
+MASK = (40.0, 40.0, 2.0)  # mm: width, height, thickness
+MASK_GRID = (5.0, 7, 6, 7.5)  # mm cell, columns, rows, the pattern's bottom above the tile's top (above the cradle)
+MASK_INLAY = 0.5  # mm, the absorber pattern inlaid in the mask's front (printed face down: its first layers)
+MASK_CRADLE = (45.0, 2.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope
+
+
+def _plate_spec(c: Ctx) -> tuple[float, float]:
+    """The holder's cradle length and the plate's thickness (mirror disc or mask)."""
+    if c.p.tile_type == "mask_holder":
+        return MASK_CRADLE[0], MASK[2]
+    return MIRROR_CRADLE[0], MIRROR_THICKNESS
+
+
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
     """The cradle's footprint corners (it stands along the diagonal through (0, c.cy))."""
-    length, width, _ = MIRROR_CRADLE
+    length, thickness = _plate_spec(c)
+    width = MIRROR_CRADLE[1]
     box = [[-length / 2, -width / 2], [length / 2, -width / 2], [length / 2, width / 2], [-length / 2, width / 2]]
     if c.p.mirror_handle > 0:  # the handle reaches out beyond the cradle's side
         w, t, _ = MIRROR_HANDLE
-        face = MIRROR_THICKNESS / 2 + MIRROR_GAP
+        face = thickness / 2 + MIRROR_GAP
         box += [[-w / 2, face + t], [w / 2, face + t]]
     return _rotate(np.array(box), MIRROR_ANGLE) + (0.0, c.cy)
 
@@ -1727,26 +1744,35 @@ def _mirror_holder(c: Ctx) -> Design:
     acrylic disc (MIRROR_DIAMETER x MIRROR_THICKNESS) pressed in (crush ribs grip it) or glued.
     The slot's floor is the tile's top, so the disc's centre (where a beam should hit it) is
     BEAM_HEIGHT above the top; the disc's mid-plane passes through the tile's centre. No beam is
-    drawn: a laser can come from any direction."""
-    length, width, height = MIRROR_CRADLE
+    drawn: a laser can come from any direction. The mask holder (mask_holder) is the same with
+    a longer cradle and a straight slot for a square mask (MASK); its masks are printed beside
+    the tile."""
+    mask = c.p.tile_type == "mask_holder"
+    length, thickness = _plate_spec(c)
+    _, width, height = MIRROR_CRADLE
     sink = min(0.6, c.p.thickness - 1.0)
-    end = 3.0  # the cradle's ends slope 45 degrees down from the top this far
+    end = MASK_CRADLE[1] if mask else 3.0  # the cradle's ends slope 45 degrees down from the top this far
     profile = [(-length / 2, -sink), (length / 2, -sink), (length / 2, height - end), (length / 2 - end, height),
                (-length / 2 + end, height), (-length / 2, height - end)]
     cradle = _fin(profile, width, 0, 0.0, 0.0)
-    # The slot: the disc's outline, a little larger, with its centre lowered so it ends on a
-    # flat floor at the top (the disc rests on it, BEAM_HEIGHT up), MIRROR_GAP wider each side.
-    r = MIRROR_DIAMETER / 2 + MIRROR_GAP
-    zc = MIRROR_DIAMETER / 2 - MIRROR_GAP  # the disc, centred BEAM_HEIGHT up, touches the arc at its bottom
-    gap = MIRROR_THICKNESS / 2 + MIRROR_GAP
-    slot = Pos(0, 0, zc) * Cylinder(r, 2 * gap, rotation=(90, 0, 0))
-    slot = slot - Pos(0, 0, -50) * Box(200, 200, 100)  # nothing below the floor
+    gap = thickness / 2 + MIRROR_GAP
+    if mask:  # a straight slot, its floor the tile's top
+        half = MASK[0] / 2 + MIRROR_GAP
+        slot = _box(-half, half, -gap, gap, 0.0, 100.0)
+    else:
+        # The slot: the disc's outline, a little larger, with its centre lowered so it ends on a
+        # flat floor at the top (the disc rests on it, BEAM_HEIGHT up), MIRROR_GAP wider each side.
+        r = MIRROR_DIAMETER / 2 + MIRROR_GAP
+        zc = MIRROR_DIAMETER / 2 - MIRROR_GAP  # the disc, centred BEAM_HEIGHT up, touches the arc at its bottom
+        slot = Pos(0, 0, zc) * Cylinder(r, 2 * gap, rotation=(90, 0, 0))
+        slot = slot - Pos(0, 0, -50) * Box(200, 200, 100)  # nothing below the floor
     # Crush ribs: vertical half-round ridges on the slot's walls, two on one side and one on
-    # the other, with a pointed top that guides the disc in.
+    # the other, with a pointed top that guides the plate in.
     rib_r = 0.5
     rib = c.p.mirror_rib
     if rib > 0:
-        ribs = [Pos(u, side * (gap + rib_r - rib), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
+        u2 = 12.0 if mask else 9.0
+        ribs = [Pos(u, side * (gap + rib_r - rib), 0) * _rib(rib_r, height - 1.2) for u, side in ((-u2, 1), (u2, 1), (0.0, -1))]
         slot = slot - ribs
     holder = cradle - slot
     layers = []
@@ -1757,7 +1783,37 @@ def _mirror_holder(c: Ctx) -> Design:
         above = Pos(0, 0, z_cap) * Box(100, 100, 200, align=(Align.CENTER, Align.CENTER, Align.MIN))
         holder = holder + (handle - above)
         layers.append(Layer(c.p.mirror_colour, None, solids=[place * Part((handle & above).wrapped)]))
-    return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c))
+    loose = []
+    if mask:  # the example masks, printed face down in a row beside the tile (+Y)
+        y_row = float(outline_points(c.p)[:, 1].max()) + GRID_SPACING + MASK[1] / 2
+        n = c.p.mask_count
+        for k in range(n):
+            x = (k - (n - 1) / 2) * (MASK[0] + GRID_SPACING)
+            flat = Pos(x, y_row, MASK[2] / 2) * Rot(90, 0, 0) * Pos(0, 0, -MASK[1] / 2)  # front face (-Y) on the bed
+            for colour, solid in _mask(c.rng):
+                loose.append((colour, Part((flat * solid).wrapped)))
+    return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c),
+                  loose=loose)
+
+
+def _mask(rng) -> list[tuple[str, Part]]:
+    """A mask standing upright as in its slot (local frame: width along X, centred; height along
+    Z from 0; its front, facing out of the holder, at -Y): a white plate with a random black
+    absorber pattern inlaid MASK_INLAY deep in its front, on the MASK_GRID cells above the cradle."""
+    w, h, t = MASK
+    cell, cols, rows, z0 = MASK_GRID
+    plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
+    cells = []
+    for i in range(rows):
+        for j in range(cols):
+            if rng.random() < 0.5:
+                x = (j - (cols - 1) / 2) * cell
+                z = z0 + i * cell
+                cells.append(_box(x - cell / 2 - 0.0005, x + cell / 2 + 0.0005, -t / 2, -t / 2 + MASK_INLAY, z - 0.0005, z + cell + 0.0005))
+    if not cells:
+        return [("white", plate)]
+    absorber = Part(cells[0].fuse(*cells[1:]).clean().wrapped) if len(cells) > 1 else cells[0]
+    return [("white", Part((plate - absorber).wrapped)), ("black", absorber)]
 
 
 def _axis_dots(c: Ctx) -> list:
@@ -2388,6 +2444,11 @@ TILE_TYPES = {
                               "an upright handle behind the disc (mirror side away from it) to move it without touching the "
                               f"mirror, its top {MIRROR_CAP:g} mm in a colour of choice to tell mirrors apart; a red (+X) and "
                               "a green (+Y) dot in the side walls at the bottom, as on an AprilTag cube, to line it up"),
+    "mask_holder": TileType("Mask holder (reticle)", "Objects", _mirror_holder,
+                            f"slotted cradle along the diagonal that holds a mask upright, like the reticle of an EUV machine: "
+                            f"a {MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate, white (reflective) with a black absorber pattern "
+                            f"inlaid {MASK_INLAY:g} mm on a {MASK_GRID[0]:g} mm grid, facing +X and +Y; example masks with random "
+                            "patterns are printed beside the tile (face down); handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
@@ -2506,17 +2567,20 @@ def validate(p: TileParams) -> None:
         raise ValueError("Colour depth must be at least 0.2 mm and leave at least 1 mm of base below it.")
     if p.base_colour and p.base_colour not in PALETTE:
         raise ValueError(f"Unknown base colour '{p.base_colour}'; choose one of: {', '.join(PALETTE)}.")
-    if p.tile_type == "mirror_holder":
+    if p.tile_type in ("mirror_holder", "mask_holder"):
         if not 0 <= p.mirror_rib <= 0.9:
-            raise ValueError("Crush ribs must be between 0 (none: glue the disc) and 0.9 mm.")
+            raise ValueError("Crush ribs must be between 0 (none: glue the plate) and 0.9 mm.")
+        if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
+            raise ValueError("The number of masks must be between 0 and 6.")
         if p.mirror_colour not in PALETTE:
             raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
         if p.mirror_handle != 0 and not MIRROR_CRADLE[2] + 3 <= p.mirror_handle <= 150:
             raise ValueError(f"The handle must be 0 (none) or between {MIRROR_CRADLE[2] + 3:g} and 150 mm high.")
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
-            raise ValueError("The mirror holder's cradle and handle do not fit on this tile: make the tile larger "
-                             "(a square needs at least 35 mm).")
+            raise ValueError("The holder's cradle and handle do not fit on this tile: make the tile larger "
+                             f"(a square needs at least {40 if p.tile_type == 'mask_holder' else 35} mm"
+                             f"{', a circle or hexagon 48' if p.tile_type == 'mask_holder' else ''}).")
     if p.tile_type == "laser_holder":
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.2) for x, y in _laser_housing_corners(c)):
@@ -2667,6 +2731,9 @@ def _base_split(p: TileParams, design: Design, lowest: float) -> float:
 def _layout(p: TileParams) -> list[tuple[float, float]]:
     pts = outline_points(p)
     w, h = float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1]))
+    if p.tile_type == "mask_holder" and p.mask_count:  # its masks in a row beside each tile (+Y)
+        h += GRID_SPACING + MASK[1]
+        w = max(w, p.mask_count * (MASK[0] + GRID_SPACING) - GRID_SPACING)
     if p.tile_type == "laser_holder":  # its cover beside each tile (+Y)
         h += GRID_SPACING + 2 * LASER_FRONT[1] + GRID_SPACING + 16.0  # and the cell's plug (-Y)
     n = 1
@@ -2714,12 +2781,21 @@ def build_tiles(p: TileParams, assembled: bool = False) -> Compound:
 def mirror_discs(p: TileParams) -> Compound:
     """The acrylic discs standing in the mirror holders, as placed by build_tiles: for the
     preview only (they are bought, not printed)."""
-    if p.tile_type != "mirror_holder":
-        raise ValueError("Only the mirror holder holds a mirror.")
+    if p.tile_type not in ("mirror_holder", "mask_holder"):
+        raise ValueError("Only the mirror and mask holders hold a mirror or mask.")
     validate(p)
     c = Ctx(p, p.seed)
-    disc = Pos(0, 0, BEAM_HEIGHT) * Cylinder(MIRROR_DIAMETER / 2, MIRROR_THICKNESS, rotation=(90, 0, 0))
-    disc = Pos(0, c.cy, p.thickness) * Rot(0, 0, MIRROR_ANGLE) * disc
+    place = Pos(0, c.cy, p.thickness) * Rot(0, 0, MIRROR_ANGLE)
+    if p.tile_type == "mask_holder":  # the tile's first mask (its pattern as printed)
+        children = []
+        for i, (x, y) in enumerate(_layout(p)):
+            parts = _mask(Ctx(p, p.seed * 1000 + i).rng) if p.mask_count else []
+            for colour, solid in parts:
+                body = Part((Pos(x, y, 0) * place * solid).wrapped)
+                body.label, body.color = f"mask_{colour}", Color(*PALETTE[colour])
+                children.append(body)
+        return Compound(children=children, label="mask")
+    disc = place * (Pos(0, 0, BEAM_HEIGHT) * Cylinder(MIRROR_DIAMETER / 2, MIRROR_THICKNESS, rotation=(90, 0, 0)))
     discs = Compound(children=[Pos(x, y, 0) * disc for x, y in _layout(p)])
     discs.label, discs.color = "mirror", Color(0.8, 0.88, 0.93)
     return Compound(children=[discs], label="mirror")
@@ -2765,6 +2841,7 @@ def main() -> None:
     ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
     ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
+    ap.add_argument("--mask-count", type=int, default=3, help="mask holder: example masks printed beside the tile")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
@@ -2773,7 +2850,7 @@ def main() -> None:
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
-                   cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
+                   mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
                    keycap_clearance=a.keycap_clearance)
     export_step(build_tiles(p), a.out)
     print(describe(p))
