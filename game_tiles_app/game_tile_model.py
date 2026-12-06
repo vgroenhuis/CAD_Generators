@@ -1933,19 +1933,15 @@ def _laser_cover(gap: float) -> Part:
     return Part(cover.wrapped)
 
 
-BEAM_ARROW = (1.2, 3.6, 3.5, 0.6)  # mm, the red arrow on the cover's top along the beam: shaft width, head width, head length, depth
+BEAM_LINE = (1.2, 0.6)  # mm, the red line on the cover's top along the beam: width, depth
 
 
-def _beam_arrow() -> Part:
-    """A red arrow inlaid in the cover's top (in place, tile coordinates), along the beam (+X)
-    over the module, between the screws."""
-    shaft, head_w, head_len, depth = BEAM_ARROW
+def _beam_line() -> Part:
+    """A red line inlaid in the cover's top (in place, tile coordinates), along the beam (X)
+    over the module's axis, from the cover's back edge to its front edge."""
+    width, depth = BEAM_LINE
     top = BEAM_HEIGHT + LASER_COVER_TOP
-    x0, x1 = LASER_FRONT[0] + 2.0, LASER_HOUSING - 1.0
-    xh = x1 - head_len
-    outline = Polygon((x0, -shaft / 2), (xh, -shaft / 2), (xh, -head_w / 2), (x1, 0), (xh, head_w / 2), (xh, shaft / 2),
-                      (x0, shaft / 2), align=None)
-    return Part((Pos(0, 0, top - depth) * extrude(outline, amount=depth)).wrapped)
+    return _box(LASER_FRONT[0], LASER_HOUSING, -width / 2, width / 2, top - depth, top)
 
 
 def _keycap() -> Part:
@@ -2019,7 +2015,7 @@ def _laser_holder(c: Ctx) -> Design:
     top = LASER_COVER_TOP
     y_edge = float(outline_points(c.p)[:, 1].max())
     flip = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0)  # the cover printed top down
-    arrow = _beam_arrow()
+    arrow = _beam_line()
     loose = flip * (_laser_cover(c.p.cover_gap) - arrow)
     y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
     cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
@@ -2048,7 +2044,7 @@ def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
     zc = LASER_FLOOR + cell_r
     top_rear = zb + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE
     cx = cav_x0 + MX_BELOW / 2
-    arrow = _beam_arrow()
+    arrow = _beam_line()
     cover = _laser_cover(c.p.cover_gap) - arrow  # on the module: the screws clamp it, the gap stays
     # The plug as printed has its length along X and its height along Y: turn it upright into the slot.
     plug = _cell_plug(c.p.cell_rib, c.p.cell_rib_width)
