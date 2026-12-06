@@ -72,6 +72,9 @@ class TileParams:
     mirror_rib: float = 0.32  # mirror holder only: how far its crush ribs stand out of the slot's walls (0: none, glue the disc)
     mirror_handle: float = 40.0  # mirror holder only: the top of the handle behind the disc above the tile's top (0: no handle)
     mirror_colour: str = "blue"  # mirror holder only: colour of the handle's top (MIRROR_CAP), to tell mirrors apart
+    cell_rib: float = 0.1  # laser holder only: how far the cell plug's crush ribs press into the slot's ends (interference)
+    cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
+    cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -225,8 +228,9 @@ def outline_points(p: TileParams) -> np.ndarray:
 class Ctx:
     """What a pattern needs to know about the tile: its size, outline and random generator."""
 
-    def __init__(self, p: TileParams, seed: int):
+    def __init__(self, p: TileParams, seed: int, assembled: bool = False):
         self.p = p
+        self.assembled = assembled  # loose parts in place, with bought parts (the laser holder's preview)
         pts = outline_points(p)
         self.outline = _poly(pts)
         self.w, self.h = float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1]))
@@ -1795,7 +1799,7 @@ LASER_LENGTH = 12.2  # mm, the module without its control circuit
 LASER_GROOVE = (8.2, 1.0, 0.5)  # mm: from the front, wide, deep (measured on the module)
 LASER_RIB = (0.7, 0.4)  # mm: the cradle's rib in that groove, thick, deep (the groove is tapered and prints come out thicker)
 LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module, room for it (diameter)
-LASER_COVER = (4.6, 0.5)  # mm: the cover's top above the beam axis; gap left to the cradle, closed by the screws (clamping)
+LASER_COVER_TOP = 4.6  # mm, the cover's top above the beam axis (its gap to the cradle: TileParams.cover_gap)
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
 LASER_WIRES = (10.0, 11.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor)
 LASER_FUNNEL = (7.0, 6.0)  # mm: the funnels to the cell's contact holes, mouth (diagonal), length
@@ -1809,7 +1813,9 @@ KEYCAP = (18.0, 7.0, 1.2, 1.5)  # mm: the keycap's width at the bottom, height, 
 KEYCAP_STEM = (7.4, 5.6, 4.0, 4.15, 1.35)  # mm: its stem (rectangular, X x Y; fits the switch's 7.6 x 5.8 opening), socket depth, the cross's arm length and width
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
 LASER_FLOOR = 1.2  # mm, the housing's floor (the switch's cavity, the cell's slot) above the tile's top
-CELL_PLUG = (4.0, 0.2)  # mm: the cell plug's bottom (its ends) above the cell's centre; its crush ribs' interference
+CELL_PLUG = 4.0  # mm, the cell plug's bottom (its ends) above the cell's centre (its ribs: TileParams.cell_rib, cell_rib_width)
+PLUG_PRY = (1.2, 3.0, 1.5, 1.0)  # mm, the notch at the plug's +Y end for a flat screwdriver: gap to the slot's end, depth from
+# the top, the undercut's length into the plug, its height (at the notch's bottom)
 
 
 def _box(x0, x1, y0, y1, z0, z1) -> Part:
@@ -1914,12 +1920,12 @@ def _laser_housing(c: Ctx) -> Part:
     return Part((body - [minus_hole, minus_groove, plus_tunnel, plus_groove, window] - funnels).wrapped)
 
 
-def _laser_cover() -> Part:
+def _laser_cover(gap: float) -> Part:
     """The cover over the cradle, in place (tile coordinates, z = 0 on the tile's top): the
-    upper half of the module's bore, LASER_COVER[1] above the cradle so the screws clamp the
-    module, with the four M2 clearance holes."""
+    upper half of the module's bore, `gap` above the cradle so the screws clamp the module,
+    with the four M2 clearance holes."""
     zb = BEAM_HEIGHT
-    top, gap = LASER_COVER
+    top = LASER_COVER_TOP
     x_split, half_front = LASER_FRONT
     cover = _box(x_split, LASER_HOUSING, -half_front, half_front, zb + gap, zb + top)
     cover = cover - _laser_bore(LASER_DIAMETER / 2)
@@ -1956,13 +1962,16 @@ def _keycap() -> Part:
     return Part((outer - inner + stem - cross).wrapped)
 
 
-def _cell_plug() -> Part:
+def _cell_plug(interference: float, rib_width: float) -> Part:
     """The plug that keeps the coin cell in its slot (the housing upside down, a bump): pushed
     into the slot on top of the cell, flush with the housing's top, its round bottom on the
-    cell (pressing it onto its contact wires); two crush ribs at its ends hold it by friction.
-    Pushing the cell up through the back window pushes the plug out. As printed: lying flat
-    (z = 0 on the bed), its length along X, the cell's side towards -Y."""
-    above, interference = CELL_PLUG
+    cell (pressing it onto its contact wires); two crush ribs at its ends (`interference`,
+    `rib_width` wide) hold it by friction. To pull it out: a notch at its +X end (the slot's
+    +Y end) leaves a gap to the slot's end for a flat screwdriver, with an undercut at its
+    bottom that the blade's tip hooks under, levering on the slot's end; or push the cell up
+    through the back window. As printed: lying flat (z = 0 on the bed), its length along X,
+    the cell's side towards -Y; the notch is cut through it, so it needs no support."""
+    above = CELL_PLUG
     cell_r = COIN_CELL[0] / 2
     zc = LASER_FLOOR + cell_r
     top_rear = BEAM_HEIGHT + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE  # as in _laser_housing
@@ -1972,9 +1981,14 @@ def _cell_plug() -> Part:
     face = Rectangle(2 * half, height, align=(Align.CENTER, Align.MIN)) - Pos(0, -above) * Circle(cell_r)
     plug = extrude(face, amount=thick)
     rib_len = height - 1.0  # from the top down, leaving a lead-in at the bottom
-    for sx in (-1, 1):
-        x = sx * (half + (0.15 + interference) / 2)
-        plug = plug + Pos(x, height - rib_len / 2, thick / 2) * Box(0.15 + interference + 0.02, rib_len, 1.0)
+    if interference > -0.15:
+        for sx in (-1, 1):
+            x = sx * (half + (0.15 + interference) / 2)
+            plug = plug + Pos(x, height - rib_len / 2, thick / 2) * Box(0.15 + interference + 0.02, rib_len, rib_width)
+    gap, depth, under, under_h = PLUG_PRY
+    notch = Pos(half - gap, height - depth) * Rectangle(gap + 1.0, depth + 1.0, align=(Align.MIN, Align.MIN))
+    undercut = Pos(half - gap - under, height - depth) * Rectangle(under + 0.01, under_h, align=(Align.MIN, Align.MIN))
+    plug = plug - Pos(0, 0, -0.5) * extrude(notch + undercut, amount=thick + 1.0)
     return Part(plug.wrapped)
 
 
@@ -1987,16 +2001,47 @@ def _laser_holder(c: Ctx) -> Design:
     keycap for the switch are printed beside the tile (+Y), upside down (flat top on the bed);
     the plug that keeps the cell in (_cell_plug) on the other side (-Y), lying flat."""
     zb = BEAM_HEIGHT
-    top, _ = LASER_COVER
+    top = LASER_COVER_TOP
     y_edge = float(outline_points(c.p)[:, 1].max())
-    loose = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0) * _laser_cover()
+    loose = Pos(0, y_edge + GRID_SPACING + LASER_FRONT[1], zb + top) * Rot(180, 0, 0) * _laser_cover(c.p.cover_gap)
     y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
     cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
     y_low = float(outline_points(c.p)[:, 1].min())
-    cell_plug = _cell_plug()
+    cell_plug = _cell_plug(c.p.cell_rib, c.p.cell_rib_width)
     plug = Pos(0, y_low - GRID_SPACING - cell_plug.bounding_box().max.Y, 0) * cell_plug
+    if c.assembled:
+        return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
+                      loose=[(name, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped)) for name, s in _laser_assembly(c)])
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
                   loose=[("steel", Part(loose.wrapped)), ("red", Part(cap.wrapped)), ("steel", Part(plug.wrapped))])
+
+
+def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
+    """For the assembled view, in tile coordinates (z = 0 on the tile's top): the cover on the
+    module, the plug in the cell's slot, the keycap on the switch, and simple
+    models of the bought parts (the laser module, the CR2032 cell, the Cherry MX switch)."""
+    zb = BEAM_HEIGHT
+    xf = LASER_HOUSING
+    x_split = LASER_FRONT[0]
+    cav_x0 = x_split - MX_BELOW
+    slot_x1 = cav_x0 - 1.5
+    slot_x0 = slot_x1 - (COIN_CELL[1] + 0.3)
+    cell_r = COIN_CELL[0] / 2
+    zc = LASER_FLOOR + cell_r
+    top_rear = zb + LASER_CIRCUIT[1] / 2 + 5.0 + MX_PLATE
+    cx = cav_x0 + MX_BELOW / 2
+    cover = _laser_cover(c.p.cover_gap)  # on the module: the screws clamp it, the gap stays
+    # The plug as printed has its length along X and its height along Y: turn it upright into the slot.
+    plug = _cell_plug(c.p.cell_rib, c.p.cell_rib_width)
+    plug = plug.moved(Location(Plane(origin=(slot_x0 + 0.1, 0, zc + CELL_PLUG), x_dir=(0, 1, 0), z_dir=(1, 0, 0))))
+    cell = Pos(slot_x0 + 0.05 + COIN_CELL[1] / 2, 0, zc) * Cylinder(cell_r, COIN_CELL[1], rotation=(0, 90, 0))
+    module = Pos(xf - LASER_LENGTH / 2, 0, zb) * Cylinder(LASER_DIAMETER / 2 - 0.05, LASER_LENGTH, rotation=(0, 90, 0))
+    lens = Pos(xf - 0.25, 0, zb) * Cylinder(1.5, 0.6, rotation=(0, 90, 0))
+    switch = (_box(cx - 6.9, cx + 6.9, -6.9, 6.9, top_rear - 5.0, top_rear)
+              + _box(cx - 7.3, cx + 7.3, -7.3, 7.3, top_rear, top_rear + 5.0))
+    cap = Pos(cx, 0, top_rear + 5.0 + KEYCAP[1]) * Rot(180, 0, 0) * _keycap()
+    return [("steel", cover), ("steel", plug), ("light_grey", cell), ("gold", Part((module - lens).wrapped)),
+            ("red", Part(lens.wrapped)), ("black", switch), ("red", cap)]
 
 
 def _laser_housing_corners(c: Ctx) -> np.ndarray:
@@ -2455,6 +2500,12 @@ def validate(p: TileParams) -> None:
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.2) for x, y in _laser_housing_corners(c)):
             raise ValueError("The laser holder does not fit on this tile: it needs a square or rectangle of at least 40 mm.")
+        if not -0.15 <= p.cell_rib <= 0.6:
+            raise ValueError("The cell plug's ribs must press between -0.15 (none) and 0.6 mm into the slot's ends.")
+        if not 0.3 <= p.cell_rib_width <= 3.0:
+            raise ValueError("The cell plug's ribs must be between 0.3 and 3 mm wide.")
+        if not 0 <= p.cover_gap <= 2.0:
+            raise ValueError("The cover's gap must be between 0 and 2 mm.")
     if not 1 <= p.count <= MAX_COUNT:
         raise ValueError(f"Number of tiles must be between 1 and {MAX_COUNT}.")
 
@@ -2494,14 +2545,14 @@ def _raised(region: Sketch, height: float, taper: float, below: float = 0.0) -> 
     return out
 
 
-def _bodies(p: TileParams, seed: int) -> dict[str, list[Part]]:
+def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list[Part]]:
     """Solids of one tile centred on the origin (bottom at z = 0), by colour.
 
     Each coloured piece is one solid from the bottom of its inlay up to its top; pieces of one
     colour are not fused together (a slicer treats touching parts of one body as one). Only
     the base is fused with raised parts in its own colour (e.g. cobbles), when that can still
     be meshed."""
-    c = Ctx(p, seed)
+    c = Ctx(p, seed, assembled)
     if p.tile_type in CONNECTOR_TYPES:
         return {CONNECTOR_COLOUR: [_connector_body(c)]}
     design = TILE_TYPES[p.tile_type].build(c)
@@ -2619,12 +2670,13 @@ def colors_used(p: TileParams) -> list[str]:
     return names
 
 
-def build_tiles(p: TileParams) -> Compound:
-    """All tiles in a grid, as one body per colour (labelled with the colour name)."""
+def build_tiles(p: TileParams, assembled: bool = False) -> Compound:
+    """All tiles in a grid, as one body per colour (labelled with the colour name); assembled:
+    the laser holder's loose parts in place, with its bought parts (for the preview)."""
     validate(p)
     by_color: dict[str, list[Part]] = {}
     for i, (x, y) in enumerate(_layout(p)):
-        for name, solids in _bodies(p, p.seed * 1000 + i).items():
+        for name, solids in _bodies(p, p.seed * 1000 + i, assembled).items():
             by_color.setdefault(name, []).extend(Pos(x, y, 0) * s for s in solids)
     children = []
     for name, solids in by_color.items():
@@ -2688,10 +2740,14 @@ def main() -> None:
     ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
     ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
+    ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
+    ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
+    ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
-                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour)
+                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
+                   cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")

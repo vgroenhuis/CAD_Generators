@@ -6,7 +6,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/game-tiles";
 // Input ids = query parameter names.
-const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle"];
+const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "cell_rib", "cell_rib_width", "cover_gap"];
 const INTEGER_FIELDS = ["count", "seed"];
 // The rough top and the hills: empty means the type's own (sent as -1), shown as the placeholder.
 const SURFACE_FIELDS = ["rough_depth", "rough_size", "hill_height"];
@@ -26,6 +26,8 @@ const PRINTER_KEY = "game-tiles-bambu-printer";
 const TYPE_KEY = "game-tiles-tile-type";  // the last chosen tile type, shown again next time
 const SHOW_MIRROR_KEY = "game-tiles-show-mirror";
 const showMirrorBox = document.getElementById("show_mirror");
+const laserAssembledBox = document.getElementById("laser_assembled");
+laserAssembledBox.addEventListener("change", () => onGenerate());
 try {
 	showMirrorBox.checked = localStorage.getItem(SHOW_MIRROR_KEY) === "1";
 } catch (e) {
@@ -333,7 +335,8 @@ async function onGenerate() {
 		infoEl.textContent = info.summary;
 		showColors(info.colors);
 
-		const response = await fetchWithProgress(`${API}/preview.glb?${query}`, status);
+		const assembled = params.tile_type === "laser_holder" && laserAssembledBox.checked;
+		const response = await fetchWithProgress(`${API}/${assembled ? "laser-assembled" : "preview"}.glb?${query}`, status);
 		if (mine !== generation) return;
 		if (!response.ok) {
 			setStatus(await friendlyErrorMessage(response), true);
@@ -479,6 +482,7 @@ function updateTypeFields() {
 	document.getElementById("mirror-row").hidden = typeSelect.value !== "mirror_holder";
 	document.getElementById("mirror-show-row").hidden = typeSelect.value !== "mirror_holder";
 	document.getElementById("mirror-colour-row").hidden = typeSelect.value !== "mirror_holder";
+	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;
 }
