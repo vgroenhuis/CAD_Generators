@@ -67,7 +67,7 @@ CORNER = 4.0  # mm, the base's vertical corners
 
 @dataclass
 class BitHolderParams:
-    labels: str = "SL4.0, SL3.0, PZ2, PZ1, PH3, PH2, PH1, PH0, PH00"  # the sizes, a row each
+    labels: str = "SL4, SL3, PZ2, PZ1, PH3, PH2, PH1, PH0, PH00"  # the sizes, a row each
     bits: int = 8  # per size
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0

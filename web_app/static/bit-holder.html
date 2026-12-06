@@ -29,7 +29,11 @@
 	.controls select { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 4px; background: #2a2e33; border: 1px solid #3a3f45; color: #e8e8e8; border-radius: 4px; }
 	.controls input { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 4px; background: #2a2e33; border: 1px solid #3a3f45; color: #e8e8e8; border-radius: 4px; }
 	.controls button { margin-top: 16px; width: 100%; padding: 8px; border-radius: 4px; border: none; cursor: pointer; font-size: 14px; }
-	#generate-btn { background: #5a8cd2; color: white; }
+	.controls .subhead { margin-top: 12px; font-size: 13px; color: #c0c4c9; }
+	.controls .subhead + .row label { margin-top: 4px; font-size: 12px; color: #a0a5ab; }
+	#reset-btn { background: #3a3f45; color: #e8e8e8; }
+	#reset-btn:hover { background: #4a4f55; }
+	#generate-btn { background: #5a8cd2; color: white; margin-top: 8px; }
 	#generate-btn:hover { background: #4a7cc2; }
 	#download-btn { background: #3a3f45; color: #e8e8e8; margin-top: 8px; }
 	#download-step-btn { background: #3a3f45; color: #e8e8e8; margin-top: 8px; }
@@ -128,11 +132,12 @@
 				<div><label for="web">Web (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="web" title="Between neighbouring bit holes."></div>
 			</div>
+			<div class="subhead">Extra hinge pin clearance (mm, on the diameter)</div>
 			<div class="row">
-				<div><label for="pin_fit">Pin in base (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="pin_fit" title="Added to the pin's diameter for its hole in the base's knuckles, which hold it: 0 is a tight fit, negative tighter."></div>
-				<div><label for="pin_play">Pin in lid (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="pin_play" title="Added to the pin's diameter for its hole in the lid's knuckles, which turn on it: more is looser."></div>
+				<div><label for="pin_fit">Base knuckles</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="pin_fit" title="Extra clearance on the diameter of the pin's hole in the base's knuckles, which hold the pin: 0 is a tight fit (the hole as wide as the pin), negative tighter."></div>
+				<div><label for="pin_play">Lid knuckles</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="pin_play" title="Extra clearance on the diameter of the pin's hole in the lid's knuckles, which turn on the pin: more is looser."></div>
 			</div>
 			<div class="row">
 				<div><label for="font_size">Font (mm)</label>
@@ -153,6 +158,7 @@
 				<input type="range" id="lid_open" min="0" max="110" step="1" value="0">
 			</div>
 
+			<button id="reset-btn">Reset to defaults</button>
 			<button id="generate-btn">Generate</button>
 			<button id="download-step-btn" disabled>Download STEP (recommended)</button>
 			<button id="download-btn" disabled>Download 3MF</button>

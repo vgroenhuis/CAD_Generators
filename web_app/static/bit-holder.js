@@ -237,9 +237,21 @@ assembledInput.addEventListener("change", () => {
 	onGenerate();
 });
 
+let startDefaults = null;
+
+// Every setting back to the model's default, then the holder made with them.
+document.getElementById("reset-btn").addEventListener("click", () => {
+	if (!startDefaults) return;
+	for (const id of FIELDS) document.getElementById(id).value = String(startDefaults[id]);
+	labelsInput.value = startDefaults.labels;
+	history.replaceState(null, "", location.pathname);
+	onGenerate();
+});
+
 // Start from the server's defaults (the model's); settings in the address override them.
 loadDefaults(API)
 	.then((defaults) => {
+		startDefaults = defaults;
 		const fromUrl = new URLSearchParams(location.search);
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		labelsInput.value = fromUrl.has("labels") ? fromUrl.get("labels") : defaults.labels;
