@@ -85,8 +85,9 @@
 			<h3>Screwdrivers (not covered)</h3>
 			<div class="row">
 				<div><label for="handle_columns">Columns</label>
-				<input type="text" inputmode="numeric" autocomplete="off" id="handle_columns" title="The screwdrivers stand in this many columns, each from the back: the bought ones, the large handles, the small handles (dealt out over the columns in turn)."></div>
-				<div></div>
+				<input type="text" inputmode="numeric" autocomplete="off" id="handle_columns" title="The screwdrivers stand in this many columns, each from the back: the Wera ones, the large handles, the small handles (dealt out over the columns in turn)."></div>
+				<div><label for="column_gap">Column gap (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="column_gap" title="Between the lid and the first column, and between the columns: measured between their widest handles (the Wera handles, by their handle diameter)."></div>
 			</div>
 			<div class="row">
 				<div><label for="large_handles">Large handles</label>
@@ -107,7 +108,7 @@
 				<input type="text" inputmode="decimal" autocomplete="off" id="handle_depth" title="The printed handles' holes."></div>
 			</div>
 			<div class="row">
-				<div><label for="bought">Wera / bought</label>
+				<div><label for="bought">Wera</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="bought" title="Bought screwdrivers (e.g. Wera), stored upright: the end of the handle in a socket."></div>
 				<div><label for="bought_socket">Socket (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="bought_socket" title="The socket for the end of the handle (Wera: 20 mm): measure it and add some clearance."></div>

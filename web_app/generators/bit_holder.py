@@ -43,7 +43,7 @@ def _params(
 	handle_clearance: float = Query(DEFAULT.handle_clearance), handle_depth: float = Query(DEFAULT.handle_depth),
 	bought: int = Query(DEFAULT.bought), bought_socket: float = Query(DEFAULT.bought_socket),
 	bought_handle: float = Query(DEFAULT.bought_handle), bought_depth: float = Query(DEFAULT.bought_depth),
-	handle_columns: int = Query(DEFAULT.handle_columns),
+	handle_columns: int = Query(DEFAULT.handle_columns), column_gap: float = Query(DEFAULT.column_gap),
 ) -> BitHolderParams:
 	labels = ", ".join(label_list(BitHolderParams(labels=labels)))  # one cache entry however it's spaced
 	# Settings that don't matter for this holder take their defaults: one cache entry.
@@ -56,7 +56,7 @@ def _params(
 	if not large_handles + small_handles:
 		handle_depth = DEFAULT.handle_depth
 	if not large_handles + small_handles + bought:
-		handle_clearance, handle_columns = DEFAULT.handle_clearance, DEFAULT.handle_columns
+		handle_clearance, handle_columns, column_gap = DEFAULT.handle_clearance, DEFAULT.handle_columns, DEFAULT.column_gap
 	if not bought:
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
@@ -64,7 +64,7 @@ def _params(
 		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, label_raise=label_raise, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
-		bought_handle=bought_handle, bought_depth=bought_depth, handle_columns=handle_columns)
+		bought_handle=bought_handle, bought_depth=bought_depth, handle_columns=handle_columns, column_gap=column_gap)
 	try:
 		validate(p)
 	except ValueError as exc:

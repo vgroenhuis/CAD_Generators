@@ -78,8 +78,8 @@ class BitHolderParams:
     lid_wall: float = 1.6
     hinge_pin: float = 2.0  # mm, a rod (or a piece of 1.75 mm filament)
     pin_fit: float = 0.0  # mm added to the pin's diameter in the base's knuckles (they hold it)
-    pin_play: float = 0.2  # mm added in the lid's knuckles (they turn on it)
-    font_size: float = 5.5
+    pin_play: float = 0.0  # mm added in the lid's knuckles (they turn on it)
+    font_size: float = 8.0
     label_depth: float = 0.6  # engraved (0: no labels)
     label_raise: float = 0.2  # mm the labels' filling stands above the top
     large_handles: int = 2
@@ -93,6 +93,7 @@ class BitHolderParams:
     bought_handle: float = 36.0  # mm, their handles' diameter: sets the spacing
     bought_depth: float = 30.0  # their holes' depth
     handle_columns: int = 2  # each from the back: bought, large, small
+    column_gap: float = 1.0  # mm between the lid and the first column, and between columns (their widest handles)
 
 
 # ---- layout ---------------------------------------------------------------------------------
@@ -241,16 +242,16 @@ def handle_layout(p: BitHolderParams) -> list[tuple[str, float, float, float, fl
         for i, item in enumerate(it for it in items if it[0] == kind):
             cols[i % n].append(item)
     cols = [c for c in cols if c]
-    x = w / 2 + SIDE_GAP + BLOCK_MARGIN - HANDLE_GAP / 2
+    x = w / 2 + p.column_gap
     mid = (-d / 2 + ledge_back(p)) / 2
     holes = []
     for col in cols:
-        cw = max(s for _, _, s, _ in col) + HANDLE_GAP
+        cw = max(s for _, _, s, _ in col)
         y = mid + sum(s + HANDLE_GAP for _, _, s, _ in col) / 2  # the column's back
         for kind, dia, s, dep in col:
             holes.append((kind, x + cw / 2, y - (s + HANDLE_GAP) / 2, dia, dep, s))
             y -= s + HANDLE_GAP
-        x += cw
+        x += cw + p.column_gap
     return holes
 
 
@@ -301,6 +302,8 @@ def validate(p: BitHolderParams) -> None:
         raise ValueError("The lid is too low for its hinge: longer bits or shallower holes.")
     if not (0 <= p.large_handles <= 20 and 0 <= p.small_handles <= 20 and 0 <= p.bought <= 20):
         raise ValueError("The numbers of screwdrivers must be between 0 and 20.")
+    if not 0 <= p.column_gap <= 50:
+        raise ValueError("The gap between the screwdriver columns must be between 0 and 50 mm.")
     if not 1 <= p.handle_columns <= 10:
         raise ValueError("The screwdrivers' columns must be between 1 and 10.")
     if p.large_handles and not 5 <= p.large_diameter <= 80 or p.small_handles and not 5 <= p.small_diameter <= 80:

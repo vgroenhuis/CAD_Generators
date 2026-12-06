@@ -6,7 +6,7 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder";
-const FIELDS = ["handle_columns", "bits", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
+const FIELDS = ["handle_columns", "column_gap", "bits", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
 	"handle_clearance", "handle_depth", "bought", "bought_socket", "bought_handle", "bought_depth", "lid_thickness", "lid_wall",
 	"hinge_pin", "pin_fit", "pin_play", "font_size", "label_depth", "label_raise", "web"];
 const INTEGER_FIELDS = ["bits", "large_handles", "small_handles", "bought", "handle_columns"];
