@@ -1814,7 +1814,7 @@ KEYCAP_STEM = (7.4, 5.6, 4.0, 4.15, 1.35)  # mm: its stem (rectangular, X x Y; f
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
 LASER_FLOOR = 1.2  # mm, the housing's floor (the switch's cavity, the cell's slot) above the tile's top
 CELL_PLUG = 4.0  # mm, the cell plug's bottom (its ends) above the cell's centre (its ribs: TileParams.cell_rib, cell_rib_width)
-PLUG_PRY = (1.2, 3.0, 1.5, 1.0)  # mm, the notch at the plug's +Y end for a flat screwdriver: gap to the slot's end, depth from
+PLUG_PRY = (1.2, 3.0, 1.5, 1.0)  # mm, the notches at the plug's ends for a flat screwdriver: gap to the slot's end, depth from
 # the top, the undercut's length into the plug, its height (at the notch's bottom)
 
 
@@ -1980,10 +1980,10 @@ def _cell_plug(interference: float, rib_width: float) -> Part:
     """The plug that keeps the coin cell in its slot (the housing upside down, a bump): pushed
     into the slot on top of the cell, flush with the housing's top, its round bottom on the
     cell (pressing it onto its contact wires); two crush ribs at its ends (`interference`,
-    `rib_width` wide) hold it by friction. To pull it out: a notch at its +X end (the slot's
-    +Y end) leaves a gap to the slot's end for a flat screwdriver, with an undercut at its
-    bottom that the blade's tip hooks under, levering on the slot's end; or push the cell up
-    through the back window. As printed: lying flat (z = 0 on the bed), its length along X,
+    `rib_width` wide) hold it by friction. To pull it out: a notch at each end leaves a gap to
+    the slot's end for a small flat screwdriver, with an undercut at its bottom that the
+    blade's tip hooks under, levering on the slot's end (two screwdrivers lift it evenly); or
+    push the cell up through the back window. As printed: lying flat (z = 0 on the bed), its length along X,
     the cell's side towards -Y; the notch is cut through it, so it needs no support."""
     above = CELL_PLUG
     cell_r = COIN_CELL[0] / 2
@@ -2002,7 +2002,8 @@ def _cell_plug(interference: float, rib_width: float) -> Part:
     gap, depth, under, under_h = PLUG_PRY
     notch = Pos(half - gap, height - depth) * Rectangle(gap + 1.0, depth + 1.0, align=(Align.MIN, Align.MIN))
     undercut = Pos(half - gap - under, height - depth) * Rectangle(under + 0.01, under_h, align=(Align.MIN, Align.MIN))
-    plug = plug - Pos(0, 0, -0.5) * extrude(notch + undercut, amount=thick + 1.0)
+    cut = Pos(0, 0, -0.5) * extrude(notch + undercut, amount=thick + 1.0)
+    plug = plug - cut - mirror(cut, Plane.YZ)  # at both ends: two screwdrivers lift it evenly
     return Part(plug.wrapped)
 
 
