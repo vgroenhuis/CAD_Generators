@@ -135,13 +135,14 @@ function updateOpen() {
 	const angle = Number(openInput.value);
 	openValue.textContent = String(angle);
 	document.getElementById("open-row").hidden = !assembledInput.checked;
-	const lid = currentModel?.getObjectByName("lid");
-	if (!lid || !assembledInput.checked) return;
+	// The lid and what is inlaid in its top (the QR code with the note, the title) turn together.
+	const parts = ["lid", "lid_marks", "lid_title"].map((name) => currentModel?.getObjectByName(name)).filter(Boolean);
+	if (!parts.length || !assembledInput.checked) return;
 	const y = hinge.hinge_y / 1000, z = hinge.hinge_z / 1000;
 	const m = new THREE.Matrix4().makeTranslation(0, y, z)
 		.multiply(new THREE.Matrix4().makeRotationX((-angle * Math.PI) / 180))
 		.multiply(new THREE.Matrix4().makeTranslation(0, -y, -z));
-	m.decompose(lid.position, lid.quaternion, lid.scale);
+	for (const part of parts) m.decompose(part.position, part.quaternion, part.scale);
 }
 openInput.addEventListener("input", updateOpen);
 
