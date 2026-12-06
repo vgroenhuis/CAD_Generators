@@ -75,6 +75,7 @@ class TileParams:
     cell_rib: float = 0.1  # laser holder only: how far the cell plug's crush ribs press into the slot's ends (interference)
     cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
     cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
+    keycap_clearance: float = 0.4  # laser holder only: the keycap's stem this much smaller than the switch's 7.6 x 5.8 mm opening
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1810,7 +1811,7 @@ MX_PLATE_MODEL = 1.0  # mm, the side ledges as modelled: bridges sag, so they pr
 MX_BELOW = 15.6  # mm, room under the plate for the switch's housing and clips
 LASER_HOUSING = 19.5  # mm, half the housing's length along X (the laser's front face)
 KEYCAP = (18.0, 7.0, 1.2, 1.5)  # mm: the keycap's width at the bottom, height, wall, top thickness
-KEYCAP_STEM = (7.4, 5.6, 4.0, 4.15, 1.35)  # mm: its stem (rectangular, X x Y; fits the switch's 7.6 x 5.8 opening), socket depth, the cross's arm length and width
+KEYCAP_STEM = (7.6, 5.8, 4.0, 4.15, 1.35)  # mm: the switch's opening the stem fits in (X x Y; the stem is TileParams.keycap_clearance smaller), socket depth, the cross's arm length and width
 LASER_FRONT = (2.3, 9.0)  # mm: where the front block (the cradle) starts along X, its half-width
 LASER_FLOOR = 1.2  # mm, the housing's floor (the switch's cavity, the cell's slot) above the tile's top
 CELL_PLUG = 4.0  # mm, the cell plug's bottom (its ends) above the cell's centre (its ribs: TileParams.cell_rib, cell_rib_width)
@@ -1947,13 +1948,14 @@ def _beam_line(gap: float) -> Part:
     return Part((line & _laser_cover(gap)).wrapped)
 
 
-def _keycap() -> Part:
+def _keycap(clearance: float) -> Part:
     """A plain Cherry MX keycap (1u), upside down as printed: flat top on the bed (z = 0), the
     skirt and the stem with its cross socket pointing up, so it needs no supports. The sides
     slope in towards the top; the stem (rectangular, longer along X: more wall at those arm tips)
     ends level with the skirt."""
     width, height, wall, top = KEYCAP
-    stem_x, stem_y, depth, arm, arm_w = KEYCAP_STEM
+    open_x, open_y, depth, arm, arm_w = KEYCAP_STEM
+    stem_x, stem_y = open_x - clearance, open_y - clearance
     taper = 14.0  # degrees, sides from upright
     inset = math.tan(math.radians(taper))
     # Built top up (the bed is the cap's top), so it widens upwards: extrude from the narrow top.
@@ -2022,7 +2024,7 @@ def _laser_holder(c: Ctx) -> Design:
     arrow = _beam_line(c.p.cover_gap)
     loose = flip * (_laser_cover(c.p.cover_gap) - arrow)
     y_row = y_edge + GRID_SPACING + LASER_FRONT[1]
-    cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap()
+    cap = Pos(LASER_FRONT[0] - GRID_SPACING - KEYCAP[0] / 2, y_row, 0) * _keycap(c.p.keycap_clearance)
     y_low = float(outline_points(c.p)[:, 1].min())
     cell_plug = _cell_plug(c.p.cell_rib, c.p.cell_rib_width)
     plug = Pos(0, y_low - GRID_SPACING - cell_plug.bounding_box().max.Y, 0) * cell_plug
@@ -2058,7 +2060,7 @@ def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
     lens = Pos(xf - 0.25, 0, zb) * Cylinder(1.5, 0.6, rotation=(0, 90, 0))
     switch = (_box(cx - 6.9, cx + 6.9, -6.9, 6.9, top_rear - 5.0, top_rear)
               + _box(cx - 7.3, cx + 7.3, -7.3, 7.3, top_rear, top_rear + 5.0))
-    cap = Pos(cx, 0, top_rear + 5.0 + KEYCAP[1]) * Rot(180, 0, 0) * _keycap()
+    cap = Pos(cx, 0, top_rear + 5.0 + KEYCAP[1]) * Rot(180, 0, 0) * _keycap(c.p.keycap_clearance)
     return [("steel", Part(cover.wrapped)), ("red", arrow), ("steel", plug), ("light_grey", cell), ("gold", Part((module - lens).wrapped)),
             ("red", Part(lens.wrapped)), ("black", switch), ("red", cap)]
 
@@ -2525,6 +2527,8 @@ def validate(p: TileParams) -> None:
             raise ValueError("The cell plug's ribs must be between 0.3 and 3 mm wide.")
         if not 0 <= p.cover_gap <= 2.0:
             raise ValueError("The cover's gap must be between 0 and 2 mm.")
+        if not 0 <= p.keycap_clearance <= 1.5:
+            raise ValueError("The keycap's stem clearance must be between 0 and 1.5 mm.")
     if not 1 <= p.count <= MAX_COUNT:
         raise ValueError(f"Number of tiles must be between 1 and {MAX_COUNT}.")
 
@@ -2764,11 +2768,13 @@ def main() -> None:
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
+    ap.add_argument("--keycap-clearance", type=float, default=0.4, help="laser holder: keycap stem smaller than the switch's opening (mm)")
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
-                   cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap)
+                   cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
+                   keycap_clearance=a.keycap_clearance)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")

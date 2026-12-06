@@ -4,8 +4,8 @@ preview, 3MF and STEP, a thumbnail, and the list of stored tiles (/stored).
 
 All endpoints except /defaults take the tile parameters as query parameters: tile_type,
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
-(and wall and clearance for connectors, mirror_rib, mirror_handle and mirror_colour for the mirror holder; cell_rib, cell_rib_width
-and cover_gap for the laser holder). The files
+(and wall and clearance for connectors, mirror_rib, mirror_handle and mirror_colour for the mirror holder; cell_rib, cell_rib_width,
+cover_gap and keycap_clearance for the laser holder). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
 """
@@ -101,6 +101,7 @@ def _params(
 	cell_rib: float = Query(TileParams.cell_rib, ge=-1, le=10),  # laser holder only
 	cell_rib_width: float = Query(TileParams.cell_rib_width, ge=0, le=100),
 	cover_gap: float = Query(TileParams.cover_gap, ge=0, le=100),
+	keycap_clearance: float = Query(TileParams.keycap_clearance, ge=0, le=100),
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -125,9 +126,10 @@ def _params(
 		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
 	if tile_type != "laser_holder":
 		cell_rib, cell_rib_width, cover_gap = DEFAULT.cell_rib, DEFAULT.cell_rib_width, DEFAULT.cover_gap
+		keycap_clearance = DEFAULT.keycap_clearance
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
-				   cell_rib, cell_rib_width, cover_gap)
+				   cell_rib, cell_rib_width, cover_gap, keycap_clearance)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -136,7 +138,7 @@ def _params(
 
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
-LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "cell_rib", "cell_rib_width", "cover_gap")
+LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance")
 
 
 def _key(p: TileParams) -> tuple:
