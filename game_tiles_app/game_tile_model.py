@@ -1733,6 +1733,7 @@ MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams
 MASK_AREA = (35.0, 6.0, 38.0)  # mm: the hole pattern's width, its lowest and highest point above the mask's bottom (above the rim)
 MASK_MAX_GRID = (15, 13)  # columns, rows at most
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
+MASK_FILL = 0.2  # chance that a mask's cell is left solid (no hole), so most cells are open
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
 
@@ -1856,7 +1857,7 @@ def _mirror_holder(c: Ctx) -> Design:
 
 def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
-    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes on a grid of
+    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes (each cell solid with chance MASK_FILL) on a grid of
     mask_columns x mask_rows cells (mask_bar between them), centred across, its centre row
     (_mask_centre_row) at the disc's centre; at least one hole."""
     w, h, t = MASK[0], MASK[1], p.mask_thickness
@@ -1865,7 +1866,7 @@ def _mask(p: TileParams, rng) -> Part:
     hole = cell - p.mask_bar
     zc, i_c = BEAM_HEIGHT - MASK_LIFT, _mask_centre_row(p)
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
-    picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() < 0.5] or [(rows // 2, cols // 2)]
+    picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() >= MASK_FILL] or [(rows // 2, cols // 2)]
     holes = []
     for i, j in picks:
         x = (j - (cols - 1) / 2) * cell
