@@ -2156,10 +2156,12 @@ def _laser_holder(c: Ctx) -> Design:
     plug = Pos(0, y_low - GRID_SPACING - cell_plug.bounding_box().max.Y, 0) * cell_plug
     if c.assembled:
         return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                      loose=[(colour, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped), name) for colour, s, name in _laser_assembly(c)])
+                      loose=[(colour, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped), name) for colour, s, name in _laser_assembly(c)],
+                      edge=_axis_dots(c))
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
                   loose=[("steel", Part(loose.wrapped), "cover"), ("red", Part((flip * arrow).wrapped), "line"),
-                         ("red", Part(cap.wrapped), "keycap"), ("steel", Part(plug.wrapped), "plug")])
+                         ("red", Part(cap.wrapped), "keycap"), ("steel", Part(plug.wrapped), "plug")],
+                  edge=_axis_dots(c))
 
 
 def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
@@ -2506,7 +2508,8 @@ TILE_TYPES = {
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
                              f"({MX_CUTOUT:g} mm cutout; its plate is modelled {MX_PLATE_MODEL:g} mm thick at the sides and {MX_PLATE_MODEL + 0.2:g} mm at the front and back, as the bridges sag and print thicker); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
-                             "disc centre. Wire: cell plus to the laser's red lead, its white lead through the switch to "
+                             "disc centre; a red (+X) and a green (+Y) half disc in the side walls at the bottom edge, as on an "
+                             "AprilTag cube, so an app that recognises cubes knows the beam's direction. Wire: cell plus to the laser's red lead, its white lead through the switch to "
                              "cell minus"),
     "mirror_holder": TileType("Mirror holder (acrylic disc)", "Objects", _mirror_holder,
                               f"slotted cradle along the diagonal that holds a real mirror upright: a laser-cut acrylic disc, "
