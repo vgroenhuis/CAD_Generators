@@ -1723,7 +1723,7 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # wall (the rim), so a beam is reflected where the mask has a hole and blocked elsewhere;
 # printed flat beside the tile.
 MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams.mask_thickness)
-MASK_AREA = (35.0, 6.0, 36.0)  # mm: the hole pattern's width, its bottom and top above the mask's bottom (above the rim)
+MASK_AREA = (35.0, 6.0, 38.0)  # mm: the hole pattern's width, its lowest and highest point above the mask's bottom (above the rim)
 MASK_MAX_GRID = (15, 13)  # columns, rows at most
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
@@ -1745,9 +1745,19 @@ def _mask_y(p: TileParams) -> float:
 
 
 def _mask_pitch(p: TileParams) -> float:
-    """The grid's cell size: square cells, as large as fit in MASK_AREA."""
+    """The grid's cell size: square cells, as large as fit in MASK_AREA with the centre row
+    (_mask_centre_row) at the disc's centre."""
     w, z0, z1 = MASK_AREA
-    return min(w / p.mask_columns, (z1 - z0) / p.mask_rows)
+    zc = BEAM_HEIGHT - MASK_LIFT  # the disc's centre above the mask's bottom
+    below = _mask_centre_row(p)
+    above = p.mask_rows - 1 - below
+    return min(w / p.mask_columns, (zc - z0) / (below + 0.5), (z1 - zc) / (above + 0.5))
+
+
+def _mask_centre_row(p: TileParams) -> int:
+    """The row (from the bottom) centred on the disc: the middle one, or with an even number of
+    rows the one below the middle."""
+    return (p.mask_rows - 1) // 2
 
 
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
@@ -1840,18 +1850,19 @@ def _mirror_holder(c: Ctx) -> Design:
 def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
     Z from 0; mid-plane y = 0): a plate with a random pattern of square holes on a grid of
-    mask_columns x mask_rows cells (mask_bar between them), centred in MASK_AREA; at least one hole."""
+    mask_columns x mask_rows cells (mask_bar between them), centred across, its centre row
+    (_mask_centre_row) at the disc's centre; at least one hole."""
     w, h, t = MASK[0], MASK[1], p.mask_thickness
     cols, rows = p.mask_columns, p.mask_rows
     cell = _mask_pitch(p)
     hole = cell - p.mask_bar
-    z_mid = (MASK_AREA[1] + MASK_AREA[2]) / 2
+    zc, i_c = BEAM_HEIGHT - MASK_LIFT, _mask_centre_row(p)
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
     picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() < 0.5] or [(rows // 2, cols // 2)]
     holes = []
     for i, j in picks:
         x = (j - (cols - 1) / 2) * cell
-        z = z_mid + (i - (rows - 1) / 2) * cell
+        z = zc + (i - i_c) * cell
         holes.append(_box(x - hole / 2, x + hole / 2, -t, t, z - hole / 2, z + hole / 2))
     tool = Part(holes[0].fuse(*holes[1:]).wrapped) if len(holes) > 1 else holes[0]
     return Part((plate - tool).wrapped)
@@ -2490,7 +2501,7 @@ TILE_TYPES = {
                             f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
                             f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black "
                             f"{MASK[0]:g} x {MASK[1]:g} mm plate (0.5 mm thick by default) with square holes on a grid (5 x 4 cells of "
-                            "7 mm, 0.7 mm bars, by default), so a beam is reflected only through the holes; facing +X and +Y; example "
+                            "6 mm, 0.7 mm bars, by default; the middle row, or the one below the middle, at the mirror's centre), so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
