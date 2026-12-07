@@ -77,9 +77,9 @@ class TileParams:
     cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
     cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
     keycap_clearance: float = 0.3  # laser holder only: the keycap's stem this much smaller than the switch's 7.6 x 5.8 mm opening
-    mask_thickness: float = 1.0  # mask holder only: the masks' thickness (the slot follows it)
-    mask_columns: int = 7  # mask holder only: the masks' grid of holes, columns across
-    mask_rows: int = 6  # mask holder only: and rows up
+    mask_thickness: float = 0.5  # mask holder only: the masks' thickness (the slot follows it)
+    mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
+    mask_rows: int = 4  # mask holder only: and rows up
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -2475,8 +2475,8 @@ TILE_TYPES = {
                             f"slotted cradle along the diagonal that holds a mirror (the {MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
                             f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
                             f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black "
-                            f"{MASK[0]:g} x {MASK[1]:g} mm plate (1 mm thick by default) with square holes on a grid (7 x 6 cells of "
-                            "5 mm by default), so a beam is reflected only through the holes; facing +X and +Y; example "
+                            f"{MASK[0]:g} x {MASK[1]:g} mm plate (0.5 mm thick by default) with square holes on a grid (5 x 4 cells of "
+                            "7 mm by default), so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
@@ -2602,8 +2602,8 @@ def validate(p: TileParams) -> None:
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.tile_type == "mask_holder":
-            if not 0.4 <= p.mask_thickness <= 3.0:
-                raise ValueError("The mask thickness must be between 0.4 and 3 mm.")
+            if not 0.01 <= p.mask_thickness <= 3.0:
+                raise ValueError("The mask thickness must be between 0.01 and 3 mm.")
             if not (1 <= p.mask_columns <= MASK_MAX_GRID[0] and 1 <= p.mask_rows <= MASK_MAX_GRID[1]):
                 raise ValueError(f"The mask grid must be 1 to {MASK_MAX_GRID[0]} columns and 1 to {MASK_MAX_GRID[1]} rows "
                                  "(smaller holes would not print).")
@@ -2875,9 +2875,9 @@ def main() -> None:
     ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
     ap.add_argument("--mask-count", type=int, default=3, help="mask holder: example masks printed beside the tile")
-    ap.add_argument("--mask-thickness", type=float, default=1.0, help="mask holder: the masks' thickness (mm)")
-    ap.add_argument("--mask-columns", type=int, default=7, help="mask holder: the masks' grid, columns")
-    ap.add_argument("--mask-rows", type=int, default=6, help="mask holder: the masks' grid, rows")
+    ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
+    ap.add_argument("--mask-columns", type=int, default=5, help="mask holder: the masks' grid, columns")
+    ap.add_argument("--mask-rows", type=int, default=4, help="mask holder: the masks' grid, rows")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
