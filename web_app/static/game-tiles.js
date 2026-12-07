@@ -6,7 +6,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/game-tiles";
 // Input ids = query parameter names.
-const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance", "mask_thickness", "mask_columns", "mask_rows", "mask_bar"];
+const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance", "mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mask_clearance"];
 const INTEGER_FIELDS = ["count", "seed", "mask_count", "mask_columns", "mask_rows"];
 // The rough top and the hills: empty means the type's own (sent as -1), shown as the placeholder.
 const SURFACE_FIELDS = ["rough_depth", "rough_size", "hill_height"];

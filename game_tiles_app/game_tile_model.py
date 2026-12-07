@@ -81,6 +81,7 @@ class TileParams:
     mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
     mask_rows: int = 4  # mask holder only: and rows up
     mask_bar: float = 0.7  # mask holder only: the bars between the holes
+    mask_clearance: float = 0.5  # mask holder only: play between the mask and the rim (and at each side), so it slides in and out
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
 
 
@@ -1796,12 +1797,17 @@ def _mirror_holder(c: Ctx) -> Design:
         slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, top)
                        for u, wall in ((-9.0, gap), (9.0, gap), (0.0, -gap))]
     if mask:
-        # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask, its
-        # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); no ribs: the
-        # mask stands loosely between the rim and the disc.
-        front = -(MIRROR_THICKNESS / 2 + c.p.mask_thickness + MIRROR_GAP)
-        half = MASK[0] / 2 + MIRROR_GAP
-        slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0)
+        # The mask's straight slot from the disc's face to the rim, mask_clearance beyond the mask
+        # (and at each side), its floor MASK_LIFT up (below it the disc's front rib still clamps
+        # the disc); no ribs: the mask slides in and out. The rim's top edge is chamfered 1 mm (45
+        # degrees) to guide it in.
+        play = c.p.mask_clearance
+        front = -(MIRROR_THICKNESS / 2 + c.p.mask_thickness + play)
+        half = MASK[0] / 2 + play
+        lead = 1.0
+        chamfer = extrude(Plane.YZ * Polygon((front + 0.01, height - lead), (front - lead, height), (front - lead, height + 1),
+                                             (front + 0.01, height + 1), align=None), amount=half, both=True)
+        slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0) + chamfer
     holder = cradle - slot
     layers = []
     place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
@@ -2610,6 +2616,8 @@ def validate(p: TileParams) -> None:
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.tile_type == "mask_holder":
+            if not 0 <= p.mask_clearance <= 3.0:
+                raise ValueError("The mask clearance must be between 0 and 3 mm.")
             if not 0.1 <= p.mask_thickness <= 3.0:
                 raise ValueError("The mask thickness must be between 0.1 and 3 mm.")
             if not (1 <= p.mask_columns <= MASK_MAX_GRID[0] and 1 <= p.mask_rows <= MASK_MAX_GRID[1]):
@@ -2891,6 +2899,7 @@ def main() -> None:
     ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
     ap.add_argument("--mask-columns", type=int, default=5, help="mask holder: the masks' grid, columns")
     ap.add_argument("--mask-rows", type=int, default=4, help="mask holder: the masks' grid, rows")
+    ap.add_argument("--mask-clearance", type=float, default=0.5, help="mask holder: play between the mask and the rim (mm)")
     ap.add_argument("--mask-bar", type=float, default=0.7, help="mask holder: the bars between the holes (mm)")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
@@ -2902,7 +2911,7 @@ def main() -> None:
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour, mirror_colour2=a.mirror_colour2,
                    mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
                    keycap_clearance=a.keycap_clearance, mask_thickness=a.mask_thickness, mask_columns=a.mask_columns,
-                   mask_rows=a.mask_rows, mask_bar=a.mask_bar)
+                   mask_rows=a.mask_rows, mask_bar=a.mask_bar, mask_clearance=a.mask_clearance)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")
