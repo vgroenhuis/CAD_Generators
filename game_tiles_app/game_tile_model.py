@@ -1712,13 +1712,13 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # hides no tags of pieces behind it)
 
 
-# A mask, like an EUV reticle: a black plate with holes on a grid, standing in its own slot
-# just in front of a mirror (the acrylic disc) in a longer cradle (mask_holder), so a beam is
-# reflected where the mask has a hole and blocked elsewhere; printed flat beside the tile.
+# A mask, like an EUV reticle: a black plate with holes on a grid, standing against the front of
+# a mirror (the acrylic disc) in a longer cradle (mask_holder), held there by the slot's front
+# wall (the rim), so a beam is reflected where the mask has a hole and blocked elsewhere;
+# printed flat beside the tile.
 MASK = (40.0, 40.0, 1.0)  # mm: width, height, thickness
 MASK_GRID = (5.0, 7, 6, 7.5)  # mm cell, columns, rows, the pattern's bottom above the tile's top (above the cradle)
 MASK_HOLE = 3.8  # mm, a square hole in a cell (1.2 mm bars between holes keep the plate in one piece)
-MASK_WALL = 0.8  # mm, the cradle's wall between the mask's slot and the mirror's
 MASK_CRADLE = (45.0, 2.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope
 
 
@@ -1728,8 +1728,8 @@ def _plate_spec(c: Ctx) -> float:
 
 
 def _mask_y() -> float:
-    """The mask's mid-plane in the cradle's frame (in front of the mirror, at -y)."""
-    return -(MIRROR_THICKNESS / 2 + MIRROR_GAP + MASK_WALL + MIRROR_GAP + MASK[2] / 2)
+    """The mask's mid-plane in the cradle's frame (against the mirror's front, at -y)."""
+    return -(MIRROR_THICKNESS / 2 + MASK[2] / 2)
 
 
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
@@ -1750,8 +1750,9 @@ def _mirror_holder(c: Ctx) -> Design:
     The slot's floor is the tile's top, so the disc's centre (where a beam should hit it) is
     BEAM_HEIGHT above the top; the disc's mid-plane passes through the tile's centre. No beam is
     drawn: a laser can come from any direction. The mask holder (mask_holder) has a longer
-    cradle with a second, straight slot in front of the disc for a mask (MASK) with holes, so the
-    mirror reflects a beam only through them; its masks are printed beside the tile."""
+    cradle whose slot is widened at the front by a straight one for a mask (MASK) with holes: the
+    mask stands against the disc's face, the slot's front wall (the rim) holds it there, so the
+    mirror reflects a beam only through the holes; its masks are printed beside the tile."""
     mask = c.p.tile_type == "mask_holder"
     length = _plate_spec(c)
     _, width, height = MIRROR_CRADLE
@@ -1771,18 +1772,18 @@ def _mirror_holder(c: Ctx) -> Design:
     # the other, with a pointed top that guides the plate in.
     rib_r = 0.5
     rib = c.p.mirror_rib
-    if rib > 0:
-        slot = slot - [Pos(u, side * (gap + rib_r - rib), 0) * _rib(rib_r, height - 1.2) for u, side in ((-9.0, 1), (9.0, 1), (0.0, -1))]
-    slots = [slot]
-    if mask:  # the mask's straight slot in front of the disc, its floor the tile's top
-        ym, mg = _mask_y(), MASK[2] / 2 + MIRROR_GAP
+    if mask:
+        # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask;
+        # the crush ribs, two on the back wall and two on the rim, squeeze disc and mask together.
+        front = -(MIRROR_THICKNESS / 2 + MASK[2] + MIRROR_GAP)
         half = MASK[0] / 2 + MIRROR_GAP
-        mslot = _box(-half, half, ym - mg, ym + mg, 0.0, 100.0)
-        if rib > 0:  # two ribs on the front wall, one on the wall to the disc
-            mslot = mslot - [Pos(u, ym + side * (mg + rib_r - rib), 0) * _rib(rib_r, height - 1.2)
-                             for u, side in ((-12.0, -1), (12.0, -1), (0.0, 1))]
-        slots.append(mslot)
-    holder = cradle - slots
+        slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, 0.0, 100.0)
+        ribs = ((-9.0, gap), (9.0, gap), (-12.0, front), (12.0, front))
+    else:
+        ribs = ((-9.0, gap), (9.0, gap), (0.0, -gap))
+    if rib > 0:
+        slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, height - 1.2) for u, wall in ribs]
+    holder = cradle - slot
     layers = []
     place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
     if c.p.mirror_handle > 0:
@@ -2450,9 +2451,9 @@ TILE_TYPES = {
                               "a green (+Y) dot in the side walls at the bottom, as on an AprilTag cube, to line it up"),
     "mask_holder": TileType("Mask holder (reticle)", "Objects", _mirror_holder,
                             f"slotted cradle along the diagonal that holds a mirror (the {MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
-                            f"acrylic disc) with a mask in front of it, like the reticle of an EUV machine: a black "
-                            f"{MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate with {MASK_HOLE:g} mm square holes on a "
-                            f"{MASK_GRID[0]:g} mm grid, so a beam is reflected only through the holes; facing +X and +Y; example "
+                            f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
+                            f"the slot's rim: a black {MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate with {MASK_HOLE:g} mm square "
+                            f"holes on a {MASK_GRID[0]:g} mm grid, so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
