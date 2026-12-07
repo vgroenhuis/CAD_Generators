@@ -260,7 +260,7 @@ async function updateMirror() {
 		if (model !== currentModel || query !== mirrorQuery) return;  // replaced meanwhile
 		gltf.scene.traverse((child) => {
 			if (!child.isMesh) return;
-			// A mask keeps its own colours (white plate, black pattern); a mirror looks silvery.
+			// A mask keeps its own colour (black); a mirror looks silvery.
 			const mask = /mask/i.test(child.name || "") || /mask/i.test(child.parent?.name || "");
 			child.material = mask
 				? new THREE.MeshStandardMaterial({ color: child.material.color, metalness: 0.0, roughness: 0.6 })
@@ -489,7 +489,7 @@ function updateTypeFields() {
 	document.getElementById("mirror-show-row").hidden = !holder;
 	document.getElementById("mirror-colour-row").hidden = !holder;
 	document.getElementById("mask-row").hidden = typeSelect.value !== "mask_holder";
-	document.getElementById("show-mirror-text").textContent = typeSelect.value === "mask_holder" ? "Show the mask" : "Show the mirror";
+	document.getElementById("show-mirror-text").textContent = typeSelect.value === "mask_holder" ? "Show the mirror and mask" : "Show the mirror";
 	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;
