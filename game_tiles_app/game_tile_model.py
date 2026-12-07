@@ -1998,6 +1998,11 @@ def _laser_housing(c: Ctx) -> Part:
     front = _box(x_split, xf, -half_front, half_front, -sink, zb)
     rear = _box(-xf, x_split, -half_y, half_y, -sink, top_rear)
     body = front + rear
+    # The rear block's two upright front corners, beside the cradle, chamfered (looks only).
+    ch = 1.5
+    corner = extrude(Polygon((x_split + 0.01, half_y - ch), (x_split + 0.01, half_y + 0.01), (x_split - ch, half_y + 0.01),
+                             align=None), amount=top_rear + 1)
+    body = body - [corner, mirror(corner, Plane.XZ)]
     # The laser module's cradle with the rib for its groove, and room for its circuit.
     groove_from, groove_w, _ = LASER_GROOVE
     rib_w, rib_d = LASER_RIB
