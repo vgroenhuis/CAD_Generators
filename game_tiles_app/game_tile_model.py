@@ -1929,7 +1929,7 @@ LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module
 LASER_COVER_TOP = 4.6  # mm, the cover's top above the beam axis (its gap to the cradle: TileParams.cover_gap)
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
 LASER_COUNTERBORE = (4.0, 2.0)  # mm: the counterbores for the screws' heads in the cover's top, diameter, depth
-LASER_WIRES = (10.0, 11.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor)
+LASER_WIRES = (10.0, 11.0, 2.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor), its top edges' 45 degree chamfers
 LASER_FUNNEL = (7.0, 6.0)  # mm: the funnels to the cell's contact holes, mouth (diagonal), length
 COIN_CELL = (20.0, 3.2)  # mm, CR2032: diameter, thickness
 MX_CUTOUT = 13.84  # mm, the Cherry MX plate cutout (square; 14 is the standard, a bit tighter holds the clips better)
@@ -2009,9 +2009,13 @@ def _laser_housing(c: Ctx) -> Part:
     # The cover's screws: pilot holes for M2 self-tapping screws.
     d_screw, d_pilot, depth = LASER_SCREW
     body = body - [Pos(x, y, zb - depth / 2 + 0.05) * Cylinder(d_pilot / 2, depth + 0.1) for x, y in _laser_screws()]
-    # The wire tunnel under the cradle, from the front face into the cavity.
-    wires_w, wires_h = LASER_WIRES
-    body = body - _box(x_split - 0.1, xf + 0.1, -wires_w / 2, wires_w / 2, floor, floor + wires_h)
+    # The wire tunnel under the cradle, from the front face into the cavity. Its ceiling is a
+    # bridge; its top edges are chamfered (45 degrees), so the bridge is narrower and its edges
+    # rest on solid slopes, clear of the screws' pilot holes beside the tunnel.
+    wires_w, wires_h, ch = LASER_WIRES
+    a, z0, z1 = wires_w / 2, floor, floor + wires_h
+    tunnel = Polygon((-a, z0), (a, z0), (a, z1 - ch), (a - ch, z1), (-a + ch, z1), (-a, z1 - ch), align=None)
+    body = body - Pos(x_split - 0.1, 0, 0) * extrude(Plane.YZ * tunnel, amount=xf - x_split + 0.2)
     # The switch's cavity (open to the front above the cradle) and the plate's cutout. The
     # plate's ledge round the cutout is printed over the cavity in two steps: one layer of two
     # bridges along Y (front and back, wall to wall), then the side ledges bridging along X from
