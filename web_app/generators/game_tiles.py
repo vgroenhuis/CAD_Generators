@@ -4,7 +4,7 @@ preview, 3MF and STEP, a thumbnail, and the list of stored tiles (/stored).
 
 All endpoints except /defaults take the tile parameters as query parameters: tile_type,
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
-(and wall and clearance for connectors, mirror_rib, mirror_handle and mirror_colour for the mirror holder; cell_rib, cell_rib_width,
+(and wall and clearance for connectors, mirror_rib, mirror_handle, mirror_colour and mirror_colour2 for the mirror holder; cell_rib, cell_rib_width,
 cover_gap and keycap_clearance for the laser holder). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
@@ -107,6 +107,7 @@ def _params(
 	mask_columns: int = Query(TileParams.mask_columns, ge=0, le=1000),
 	mask_rows: int = Query(TileParams.mask_rows, ge=0, le=1000),
 	mask_bar: float = Query(TileParams.mask_bar, ge=0, le=100),
+	mirror_colour2: str = Query(TileParams.mirror_colour2, max_length=20),  # mirror and mask holder
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -129,6 +130,7 @@ def _params(
 		hill_height = -1.0
 	if tile_type not in ("mirror_holder", "mask_holder"):
 		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
+		mirror_colour2 = DEFAULT.mirror_colour2
 	if tile_type != "mask_holder":
 		mask_count, mask_thickness = DEFAULT.mask_count, DEFAULT.mask_thickness
 		mask_columns, mask_rows, mask_bar = DEFAULT.mask_columns, DEFAULT.mask_rows, DEFAULT.mask_bar
@@ -138,7 +140,7 @@ def _params(
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
 				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance, mask_thickness, mask_columns, mask_rows,
-				   mask_bar)
+				   mask_bar, mirror_colour2)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -148,7 +150,7 @@ def _params(
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
 LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance",
-				"mask_thickness", "mask_columns", "mask_rows", "mask_bar")
+				"mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mirror_colour2")
 
 
 def _key(p: TileParams) -> tuple:

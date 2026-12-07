@@ -81,6 +81,7 @@ class TileParams:
     mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
     mask_rows: int = 4  # mask holder only: and rows up
     mask_bar: float = 0.7  # mask holder only: the bars between the holes
+    mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1710,7 +1711,7 @@ BEAM_HEIGHT = MIRROR_DIAMETER / 2  # mm above the tile's top: the disc's centre,
 # TileParams.mirror_handle).
 MIRROR_ANGLE = 135  # degrees: the cradle along the diagonal from (-x, +y) to (+x, -y), the handle to -x, -y, so the mirror faces +X and +Y
 MIRROR_DOT = (2.0, 1.0)  # mm: radius and depth of the red (+X) and green (+Y) half discs in the tile's side walls (as on an AprilTag cube)
-MIRROR_CAP = 10.0  # mm, the handle's top in its own colour (TileParams.mirror_colour); not below the cradle's top
+MIRROR_CAP = 10.0  # mm, the handle's top in two colours, the upper half TileParams.mirror_colour, the lower mirror_colour2; not below the cradle's top
 MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out from the disc), rounding of its outer edges
 # (deep enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
 # hides no tags of pieces behind it)
@@ -1810,7 +1811,15 @@ def _mirror_holder(c: Ctx) -> Design:
         z_cap = max(c.p.mirror_handle - MIRROR_CAP, height)
         above = Pos(0, 0, z_cap) * Box(100, 100, 200, align=(Align.CENTER, Align.CENTER, Align.MIN))
         holder = holder + (handle - above)
-        layers.append(Layer(c.p.mirror_colour, None, solids=[place * Part((handle & above).wrapped)]))
+        # The top in two bands, a colour code: the upper half mirror_colour, the lower mirror_colour2.
+        z_mid = (z_cap + c.p.mirror_handle) / 2
+        upper = Pos(0, 0, z_mid) * Box(100, 100, 200, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        top = handle & above
+        bands = [(c.p.mirror_colour, top & upper), (c.p.mirror_colour2, top - upper)]
+        if c.p.mirror_colour == c.p.mirror_colour2:
+            bands = [(c.p.mirror_colour, top)]
+        for colour, band in bands:
+            layers.append(Layer(colour, None, solids=[place * Part(band.wrapped)]))
     loose = []
     if mask:  # the example masks, printed flat in a row beside the tile (+Y)
         y_row = float(outline_points(c.p)[:, 1].max()) + GRID_SPACING + MASK[1] / 2
@@ -2469,7 +2478,7 @@ TILE_TYPES = {
                               f"Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm, pressed in (crush ribs) or glued; its centre is "
                               f"{BEAM_HEIGHT:g} mm above the tile's top, its mid-plane through the tile's centre, facing +X and +Y; "
                               "an upright handle behind the disc (mirror side away from it) to move it without touching the "
-                              f"mirror, its top {MIRROR_CAP:g} mm in a colour of choice to tell mirrors apart; a red (+X) and "
+                              f"mirror, its top {MIRROR_CAP:g} mm in two bands of colours of choice (a code to tell mirrors apart); a red (+X) and "
                               "a green (+Y) dot in the side walls at the bottom, as on an AprilTag cube, to line it up"),
     "mask_holder": TileType("Mask holder (reticle)", "Objects", _mirror_holder,
                             f"slotted cradle along the diagonal that holds a mirror (the {MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
@@ -2610,8 +2619,9 @@ def validate(p: TileParams) -> None:
             if p.mask_bar < 0.1 or hole < 0.2:
                 raise ValueError(f"The bars must be at least 0.1 mm and leave holes of at least 0.2 mm "
                                  f"(the cells are {_mask_pitch(p):.2f} mm with this grid).")
-        if p.mirror_colour not in PALETTE:
-            raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
+        for colour in (p.mirror_colour, p.mirror_colour2):
+            if colour not in PALETTE:
+                raise ValueError(f"Unknown handle colour '{colour}'; choose one of: {', '.join(PALETTE)}.")
         low = _cradle_height(p.tile_type) + 3
         if p.mirror_handle != 0 and not low <= p.mirror_handle <= 150:
             raise ValueError(f"The handle must be 0 (none) or between {low:g} and 150 mm high.")
@@ -2875,7 +2885,8 @@ def main() -> None:
     ap.add_argument("--clearance", type=float, default=0.1, help="connector clearance round the tile (mm)")
     ap.add_argument("--base-colour", default="white", help="colour of the tile's bottom body ('' = the tile's own)")
     ap.add_argument("--mirror-rib", type=float, default=0.32, help="mirror holder: crush ribs' height out of the slot's walls (mm)")
-    ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
+    ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the upper half of the handle's top 10 mm")
+    ap.add_argument("--mirror-colour2", default="green", help="mirror holder: colour of the lower half of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
     ap.add_argument("--mask-count", type=int, default=3, help="mask holder: example masks printed beside the tile")
     ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
@@ -2889,7 +2900,7 @@ def main() -> None:
     ap.add_argument("--out", default="game_tile.step")
     a = ap.parse_args()
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
-                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
+                   mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour, mirror_colour2=a.mirror_colour2,
                    mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
                    keycap_clearance=a.keycap_clearance, mask_thickness=a.mask_thickness, mask_columns=a.mask_columns,
                    mask_rows=a.mask_rows, mask_bar=a.mask_bar)

@@ -18,6 +18,7 @@ const lengthBox = document.getElementById("length-box");
 const seedInput = document.getElementById("seed");
 const baseSelect = document.getElementById("base_colour");
 const mirrorColourSelect = document.getElementById("mirror_colour");
+const mirrorColour2Select = document.getElementById("mirror_colour2");
 const generateBtn = document.getElementById("generate-btn");
 const downloadBtn = document.getElementById("download-btn");
 const downloadStepBtn = document.getElementById("download-step-btn");
@@ -135,7 +136,7 @@ function parseNumber(text) {
 }
 
 function readParams() {
-	const params = { tile_type: typeSelect.value, shape: shapeSelect.value, base_colour: baseSelect.value, mirror_colour: mirrorColourSelect.value };
+	const params = { tile_type: typeSelect.value, shape: shapeSelect.value, base_colour: baseSelect.value, mirror_colour: mirrorColourSelect.value, mirror_colour2: mirrorColour2Select.value };
 	for (const id of NUMBER_FIELDS) {
 		if (id === "length" && shapeSelect.value !== "rectangle") continue;
 		const value = parseNumber(document.getElementById(id).value);
@@ -425,6 +426,8 @@ async function setup() {
 	baseSelect.value = defaults.base_colour;
 	for (const name of defaults.colours) mirrorColourSelect.add(new Option(name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), name));
 	mirrorColourSelect.value = defaults.mirror_colour;
+	for (const name of defaults.colours) mirrorColour2Select.add(new Option(name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), name));
+	mirrorColour2Select.value = defaults.mirror_colour2;
 	typeSelect.value = defaults.tile_type;
 	try {
 		const saved = localStorage.getItem(TYPE_KEY);
@@ -443,6 +446,7 @@ async function setup() {
 		baseSelect.value = fromUrl.get("base_colour");
 	}
 	if (defaults.colours.includes(fromUrl.get("mirror_colour"))) mirrorColourSelect.value = fromUrl.get("mirror_colour");
+	if (defaults.colours.includes(fromUrl.get("mirror_colour2"))) mirrorColour2Select.value = fromUrl.get("mirror_colour2");
 	for (const id of NUMBER_FIELDS) {
 		if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id)))) document.getElementById(id).value = fromUrl.get(id);
 	}
@@ -466,6 +470,7 @@ function restoreDefaults() {
 	shapeSelect.value = startDefaults.shape;
 	baseSelect.value = startDefaults.base_colour;
 	mirrorColourSelect.value = startDefaults.mirror_colour;
+	mirrorColour2Select.value = startDefaults.mirror_colour2;
 	for (const id of NUMBER_FIELDS) document.getElementById(id).value = String(startDefaults[id]);
 	for (const id of SURFACE_FIELDS) document.getElementById(id).value = "";
 	// The address no longer describes the tile shown (it may have come from the stored tiles).
@@ -511,6 +516,7 @@ typeSelect.addEventListener("change", () => {
 });
 baseSelect.addEventListener("change", onGenerate);
 mirrorColourSelect.addEventListener("change", onGenerate);
+mirrorColour2Select.addEventListener("change", onGenerate);
 shapeSelect.addEventListener("change", () => {
 	updateShape();
 	onGenerate();
