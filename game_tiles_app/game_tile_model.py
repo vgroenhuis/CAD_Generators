@@ -305,22 +305,29 @@ class Layer:
     when `taper` > 0, in degrees), < 0 sunk that far below it. A layer with the base colour
     sinks or raises the base itself (a groove, raised cobbles). `solids` are extra 3D shapes in
     that colour standing on the top face (z = 0 there), e.g. spikes, grass blades, flames.
+    Each layer is a body of its own (one kind of part, e.g. all the drops), also when another
+    layer has its colour, so its colour can be changed alone in the slicer; layers with the same
+    `name` (and colour) share one body. A layer in the base colour is part of the base, unless
+    `apart`.
     """
     color: str
     region: Sketch | None
     height: float = 0.0
     solids: list = field(default_factory=list)
     taper: float = 0.0
+    name: str = ""  # what it is, e.g. "handle": "blue (handle)" when another body is blue too
+    apart: bool = False  # in the base colour: still a body of its own, not part of the base
 
 
 @dataclass
 class Design:
     base: str  # colour of the tile body
     layers: list[Layer]  # in drawing order: later layers cover earlier ones
-    # Separate parts printed beside the tile, (colour, solid) with the bed at z = 0 (e.g. a cover).
+    # Separate parts printed beside the tile, (colour, solid[, name]) with the bed at z = 0 (e.g.
+    # a cover); parts with the same colour and name share a body.
     loose: list = field(default_factory=list)
-    # Inlays in the tile's side walls, (colour, solid) with the tile's bottom at z = 0 (e.g. the
-    # mirror holder's red and green dots): cut out of the base and the bottom body.
+    # Inlays in the tile's side walls, (colour, solid[, name]) with the tile's bottom at z = 0
+    # (e.g. the mirror holder's red and green dots): cut out of the base and the bottom body.
     edge: list = field(default_factory=list)
 
 
@@ -408,10 +415,10 @@ def _earth(c: Ctx) -> Design:
     cracks = []
     for x, y, _ in c.scatter(max(1, int(c.area / 700)), 1.0, 1.0, 8 * c.k):
         cracks += _crack(c, x, y, c.rng.uniform(0, 360), c.rng.randint(3, 5), 2.5 * c.k)
-    return Design("brown", [Layer("dark_brown", _union(cracks), height=-c.hgt(0.4)),
-                            Layer("dark_brown", _union(clods), c.hgt(1.0), taper=25),
-                            Layer("grey", _union(stones), c.hgt(1.5), taper=20),
-                            Layer("grey", _union(pebbles), c.hgt(0.6), taper=30)])
+    return Design("brown", [Layer("dark_brown", _union(cracks), height=-c.hgt(0.4), name="cracks"),
+                            Layer("dark_brown", _union(clods), c.hgt(1.0), taper=25, name="clods"),
+                            Layer("grey", _union(stones), c.hgt(1.5), taper=20, name="stones"),
+                            Layer("grey", _union(pebbles), c.hgt(0.6), taper=30, name="stones")])
 
 
 def _sand(c: Ctx) -> Design:
@@ -434,13 +441,13 @@ def _sand(c: Ctx) -> Design:
     hole_r = max(0.6, 0.6 * c.k)
     mounds = [_sk(_circle(x, y, 1.5 * c.k) - _circle(x, y, hole_r)) for x, y, _ in hole_xy]
     holes = [_circle(x, y, hole_r) for x, y, _ in hole_xy]
-    return Design("sand", [Layer("tan", _union(ripples), c.hgt(0.6)),
-                           Layer("tan", _union(_bird_tracks(c, 6)), height=-c.hgt(0.3)),
-                           Layer("tan", _union(dots), c.hgt(0.5), taper=30),
-                           Layer("tan", _union(mounds), c.hgt(0.5), taper=30),
+    return Design("sand", [Layer("tan", _union(ripples), c.hgt(0.6), name="ripples"),
+                           Layer("tan", _union(_bird_tracks(c, 6)), height=-c.hgt(0.3), name="bird tracks"),
+                           Layer("tan", _union(dots), c.hgt(0.5), taper=30, name="dots"),
+                           Layer("tan", _union(mounds), c.hgt(0.5), taper=30, name="mounds"),
                            Layer("sand", _union(holes), height=-c.hgt(0.8)),
-                           Layer("white", _union(shells), c.hgt(0.9), taper=15),
-                           Layer("white", _union(ribs), c.hgt(0.5))])
+                           Layer("white", _union(shells), c.hgt(0.9), taper=15, name="shells"),
+                           Layer("white", _union(ribs), c.hgt(0.5), name="shells")])
 
 
 def _asphalt(c: Ctx) -> Design:
@@ -450,7 +457,7 @@ def _asphalt(c: Ctx) -> Design:
     line = [_rect(-width / 2, y - dash / 2, width / 2, y + dash / 2) for y in (-c.h / 2, 0, c.h / 2)]
     edge_x = c.w / 2 - 3 * c.k
     edges = [_rect(sx * edge_x - width / 2, -c.h, sx * edge_x + width / 2, c.h) for sx in (-1, 1)]
-    return Design("asphalt", [Layer("white", _union(line + edges))])  # a flat road
+    return Design("asphalt", [Layer("white", _union(line + edges), name="road lines")])  # a flat road
 
 
 def _wave(x, y, length, amplitude, width) -> Sketch:
@@ -484,12 +491,12 @@ def _water(c: Ctx) -> Design:
         if i == 0:
             pr = max(0.8, 0.9 * c.k)
             petals += [_circle(x - 0.3 * r + 1.1 * pr * math.cos(a), y + 1.1 * pr * math.sin(a), pr) for a in np.radians(np.arange(6) * 60)]
-    return Design("blue", [Layer("light_blue", _union(waves), c.hgt(0.8), taper=15),
-                           Layer("light_blue", _union(rings), c.hgt(0.5)),
-                           Layer("white", _union(foam), c.hgt(1.0), taper=25),
-                           Layer("green", _union(pads), c.hgt(1.0), taper=15),
-                           Layer("green", _union(veins), c.hgt(0.6)),
-                           Layer("white", _union(petals), c.hgt(1.8), taper=20)])
+    return Design("blue", [Layer("light_blue", _union(waves), c.hgt(0.8), taper=15, name="waves"),
+                           Layer("light_blue", _union(rings), c.hgt(0.5), name="ripples"),
+                           Layer("white", _union(foam), c.hgt(1.0), taper=25, name="foam"),
+                           Layer("green", _union(pads), c.hgt(1.0), taper=15, name="lily pads"),
+                           Layer("green", _union(veins), c.hgt(0.6), name="lily pads"),
+                           Layer("white", _union(petals), c.hgt(1.8), taper=20, name="flowers")])
 
 
 def _rain(c: Ctx) -> Design:
@@ -512,9 +519,9 @@ def _rain(c: Ctx) -> Design:
             rings += [_arc(x, y, rr, MIN_LINE, a0, a0 + 150), _arc(x, y, rr, MIN_LINE, a0 + 190, a0 + 330)]
     sunk = c.hgt(0.6)
     return Design("slate", [Layer("slate", _union(puddles), height=-sunk),
-                            Layer("light_blue", _union(rings), height=-sunk + 0.3),
-                            Layer("white", _union(streaks), c.hgt(0.6)),
-                            Layer("light_blue", _union(drops), c.hgt(1.2), taper=15)])
+                            Layer("light_blue", _union(rings), height=-sunk + 0.3, name="ripples"),
+                            Layer("white", _union(streaks), c.hgt(0.6), name="rain"),
+                            Layer("light_blue", _union(drops), c.hgt(1.2), taper=15, name="drops")])
 
 
 def _flame_profile(r: float, bend: float) -> np.ndarray:
@@ -554,8 +561,8 @@ def _fire(c: Ctx) -> Design:
     coal_xy = [(x, y, r + 2.5 * c.k) for x, y, r in flame_xy]
     embers = [_circle(x, y, r) for x, y, r in c.scatter(int(c.area / 160), 0.6, 0.9, 1.0, avoid=coal_xy)]
     return Design("dark_red", [Layer("dark_grey", _union(coal), c.hgt(1.0), taper=20),
-                               Layer("orange", _union(pads), solids=oranges), Layer("yellow", None, solids=yellows),
-                               Layer("orange", _union(embers), c.hgt(0.8), taper=30)])
+                               Layer("orange", _union(pads), solids=oranges, name="flames"), Layer("yellow", None, solids=yellows),
+                               Layer("orange", _union(embers), c.hgt(0.8), taper=30, name="embers")])
 
 
 def _bricks(c: Ctx) -> Design:
@@ -589,8 +596,8 @@ def _bricks(c: Ctx) -> Design:
     pits = [_circle(x, y, 0.45) for x, y, _ in c.scatter(int(c.area / 60), 0.5, 0.5, 0.8)]
     pits = _sk(_union(pits) & plain) if pits and plain is not None else None
     lift = c.hgt(0.4)
-    return Design("brick", [Layer("brick", _union(proud), lift), Layer("dark_brick", _union(dark)),
-                            Layer("dark_brick", _union(proud_dark), lift),
+    return Design("brick", [Layer("brick", _union(proud), lift), Layer("dark_brick", _union(dark), name="dark bricks"),
+                            Layer("dark_brick", _union(proud_dark), lift, name="dark bricks"),
                             Layer("brick", pits, height=-c.hgt(0.3)),
                             Layer("light_grey", joints, height=-c.hgt(1.2))])
 
@@ -657,11 +664,11 @@ def _door(c: Ctx) -> Design:
     rivets = _union([_circle(x, y, max(0.6, 0.6 * c.k)) for y in brace_y
                      for x in np.linspace(strap_x0 + 2 * c.k, strap_x1 - 1.5 * c.k, 3)])
     return Design("dark_brown", [
-        Layer("wood", wood, plank_h), Layer("dark_brown", _sk(wood & _union(grain)) if grain else None, plank_h - 0.3),
-        Layer("dark_brown", seams, height=-0.6),
-        Layer("dark_brown", _sk(inner & braces), brace_top, taper=20),
-        Layer("black", straps, brace_top + 0.3), Layer("black", rivets, brace_top + 0.7, taper=30),
-        Layer("black", keyhole, plank_h), Layer("gold", _circle(hx, 0, r), solids=[knob]),
+        Layer("wood", wood, plank_h), Layer("dark_brown", _sk(wood & _union(grain)) if grain else None, plank_h - 0.3, name="grain"),
+        Layer("dark_brown", seams, height=-0.6, name="seams"),
+        Layer("dark_brown", _sk(inner & braces), brace_top, taper=20, name="braces"),
+        Layer("black", straps, brace_top + 0.3, name="ironwork"), Layer("black", rivets, brace_top + 0.7, taper=30, name="ironwork"),
+        Layer("black", keyhole, plank_h, name="keyhole"), Layer("gold", _circle(hx, 0, r), solids=[knob]),
     ])
 
 
@@ -760,8 +767,8 @@ def _button(c: Ctx) -> Design:
                 slot = _poly(_rotate(np.array([[-screw_r, -0.35], [screw_r, -0.35], [screw_r, 0.35], [-screw_r, 0.35]]),
                                      c.rng.uniform(0, 180)) + (x, y))
                 screws.append(_sk(_circle(x, y, screw_r) - slot))
-    return Design("grey", [Layer("black", _union(screws), c.hgt(0.5), taper=20),
-                           Layer("yellow", ring, ring_h), Layer("black", hazard, ring_h),
+    return Design("grey", [Layer("black", _union(screws), c.hgt(0.5), taper=20, name="screws"),
+                           Layer("yellow", ring, ring_h), Layer("black", hazard, ring_h, name="hazard stripes"),
                            Layer("red", _circle(0, y0, r_btn), solids=[Pos(0, y0, 0) * cap])])
 
 
@@ -799,9 +806,9 @@ def _grass(c: Ctx) -> Design:
         pr = max(0.8, 1.0 * c.k)
         petals += [_circle(x + 1.3 * pr * math.cos(a), y + 1.3 * pr * math.sin(a), pr) for a in np.radians(np.arange(5) * 72 + 90)]
         hearts.append(_circle(x, y, max(0.7, 0.8 * c.k)))
-    return Design("green", [Layer("dark_green", _union(clover), c.hgt(0.5), taper=20),
-                            Layer("dark_green", _union(pads), solids=tufts),
-                            Layer("white", _union(petals), c.hgt(1.6)), Layer("yellow", _union(hearts), c.hgt(2.2), taper=25)])
+    return Design("green", [Layer("dark_green", _union(clover), c.hgt(0.5), taper=20, name="clover"),
+                            Layer("dark_green", _union(pads), solids=tufts, name="grass blades"),
+                            Layer("white", _union(petals), c.hgt(1.6), name="flowers"), Layer("yellow", _union(hearts), c.hgt(2.2), taper=25)])
 
 
 def _wood(c: Ctx) -> Design:
@@ -841,10 +848,10 @@ def _wood(c: Ctx) -> Design:
                 inner = _poly(np.column_stack([kx + (rx - 0.8) * np.cos(a), ky + (ry - 0.8) * np.sin(a)]))
                 knots += [_sk(outer - inner), _poly(np.column_stack([kx + 0.45 * rx * np.cos(a), ky + 0.4 * ry * np.sin(a)]))]
     return Design("wood", [Layer("wood", _union(high), c.hgt(0.25)),
-                           Layer("dark_wood", _union(grain), height=-c.hgt(0.3)),
-                           Layer("dark_wood", _union(knots), height=-c.hgt(0.3)),
-                           Layer("dark_wood", _union(seams), height=-c.hgt(0.6)),
-                           Layer("dark_wood", _union(nails), c.hgt(0.5), taper=35)])
+                           Layer("dark_wood", _union(grain), height=-c.hgt(0.3), name="grain"),
+                           Layer("dark_wood", _union(knots), height=-c.hgt(0.3), name="knots"),
+                           Layer("dark_wood", _union(seams), height=-c.hgt(0.6), name="seams"),
+                           Layer("dark_wood", _union(nails), c.hgt(0.5), taper=35, name="nails")])
 
 
 def _stones(c: Ctx, spacing: float, gap: float) -> tuple[list[np.ndarray], list[np.ndarray]]:
@@ -890,10 +897,10 @@ def _ice(c: Ctx) -> Design:
         x, y = c.rng.uniform(-c.w / 2, c.w / 2), c.rng.uniform(-c.h / 2, c.h / 2)
         if c.inside(x, y, 0.5) and not c.inside(x, y, 2.5 * c.k):
             drifts.append(_blob(x, y, c.rng.uniform(3.5, 5.0) * c.k, c.rng, 12, 0.2))
-    return Design("ice", [Layer("white", _union(frost)), Layer("light_blue", _union(shine), c.hgt(0.4)),
-                          Layer("light_blue", _union(bubbles), height=-c.hgt(0.3)),
-                          Layer("white", _union(cracks), height=-c.hgt(0.6)),
-                          Layer("white", _union(drifts), c.hgt(0.9), taper=25)])
+    return Design("ice", [Layer("white", _union(frost), name="frost"), Layer("light_blue", _union(shine), c.hgt(0.4), name="shine"),
+                          Layer("light_blue", _union(bubbles), height=-c.hgt(0.3), name="bubbles"),
+                          Layer("white", _union(cracks), height=-c.hgt(0.6), name="cracks"),
+                          Layer("white", _union(drifts), c.hgt(0.9), taper=25, name="snow")])
 
 
 LAVA_CRACK = 0.5  # mm; width of the glowing cracks in lava rock
@@ -1051,9 +1058,9 @@ def _portal(c: Ctx) -> Design:
             d = 1.2 * c.k
             ang = a + (90 if k % 3 == 1 else 0)
             runes.append(_polyline(_rotate(np.array([[-d, 0.0], [d, 0.0]]), ang) + (x, y), MIN_LINE))
-    return Design("dark_purple", [Layer("violet", _union(_spiral_arms(radius, y0)), c.hgt(1.0)), Layer("violet", rim, c.hgt(1.8)),
-                                  Layer("white", _union(runes), c.hgt(0.6)),
-                                  Layer("white", _circle(0, y0, 0.14 * radius), c.hgt(2.2), taper=30)])
+    return Design("dark_purple", [Layer("violet", _union(_spiral_arms(radius, y0)), c.hgt(1.0), name="spiral"), Layer("violet", rim, c.hgt(1.8), name="rim"),
+                                  Layer("white", _union(runes), c.hgt(0.6), name="runes"),
+                                  Layer("white", _circle(0, y0, 0.14 * radius), c.hgt(2.2), taper=30, name="glow")])
 
 
 def _spiral_arms(radius: float, y0: float = 0.0) -> list[Sketch]:
@@ -1108,9 +1115,9 @@ def _portal_upright(c: Ctx) -> Design:
         flags += [_rect(x - joint / 2, y, x + joint / 2, y + pitch) for x in np.arange(-c.w, c.w, pitch) + (pitch / 2 if j % 2 else 0)]
     return Design("dark_purple", [
         Layer("dark_purple", _union(flags), height=-c.hgt(0.6)),
-        Layer("violet", swirl, c.hgt(0.4)),  # a small swirl on the floor in the opening
-        Layer("violet", footprint, solids=[shift * ring]),
-        Layer("white", None, solids=[shift * glow, shift * gems]),
+        Layer("violet", swirl, c.hgt(0.4), name="swirl"),  # a small swirl on the floor in the opening
+        Layer("violet", footprint, solids=[shift * ring], name="portal"),
+        Layer("white", None, solids=[shift * glow, shift * gems], name="gems"),
     ])
 
 
@@ -1145,9 +1152,9 @@ def _pit(c: Ctx) -> Design:
     a = np.linspace(0, 2 * math.pi, 16, endpoint=False)
     eyes = _union([_poly(np.column_stack([sx * 1.8 * c.k + eye * 1.3 * np.cos(a), y0 + 0.5 * c.k + eye * 0.75 * np.sin(a)]))
                    for sx in (-1, 1)])
-    return Design("grey", [Layer("dark_grey", rim, c.hgt(1.0), taper=30),
-                           Layer("dark_grey", _union(cracks), height=-c.hgt(0.5)),
-                           Layer("dark_grey", _union(rubble), c.hgt(0.8), taper=25),
+    return Design("grey", [Layer("dark_grey", rim, c.hgt(1.0), taper=30, name="rim"),
+                           Layer("dark_grey", _union(cracks), height=-c.hgt(0.5), name="cracks"),
+                           Layer("dark_grey", _union(rubble), c.hgt(0.8), taper=25, name="rubble"),
                            Layer("black", _blob(0, y0, r, c.rng, 14, 0.06), height=-depth),
                            Layer("yellow", eyes, height=-depth)])
 
@@ -1160,8 +1167,8 @@ def _star_tile(c: Ctx) -> Design:
     sparkle_xy = c.scatter(int(c.area / 400), 2.2 * max(1, c.k), 2.8 * max(1, c.k), 0.5, avoid=[(0, y0, r)])
     sparkles = [_star(x, y, rr, 0.32 * rr, 4, 0) for x, y, rr in sparkle_xy]
     dots = [_circle(x, y, rr) for x, y, rr in c.scatter(int(c.area / 120), 0.45, 0.6, 1.5, avoid=[(0, y0, r)] + sparkle_xy)]
-    return Design("blue", [Layer("white", _union(dots)), Layer("white", _union(sparkles), c.hgt(0.6)),
-                           Layer("gold", big, c.hgt(1.5), taper=15), Layer("gold", core, c.hgt(2.3), taper=20)])
+    return Design("blue", [Layer("white", _union(dots), name="sparkles"), Layer("white", _union(sparkles), c.hgt(0.6), name="sparkles"),
+                           Layer("gold", big, c.hgt(1.5), taper=15, name="star"), Layer("gold", core, c.hgt(2.3), taper=20, name="star")])
 
 
 def _star_upright(c: Ctx) -> Design:
@@ -1198,8 +1205,8 @@ def _star_upright(c: Ctx) -> Design:
     dots = [_circle(x, y, rr) for x, y, rr in c.scatter(int(c.area / 120), 0.45, 0.6, 1.5,
                                                         avoid=[(x, c.cy, thick) for x in np.linspace(-tip_x - pad, tip_x + pad, 9)])]
     return Design("blue", [
-        Layer("white", _union(dots)),
-        Layer("white", _union(sparkles), c.hgt(0.6)),
+        Layer("white", _union(dots), name="sparkles"),
+        Layer("white", _union(sparkles), c.hgt(0.6), name="sparkles"),
         Layer("blue", None, solids=[shift * plinth]),
         Layer("gold", None, solids=[shift * star]),
     ])
@@ -1251,11 +1258,11 @@ def _tree(c: Ctx) -> Design:
     moss = [_blob(x, y, r, c.rng) for x, y, r in
             c.scatter(max(2, int(c.area / 350)), 1.5 * c.k, 3.0 * c.k, 1.0, avoid=keep_out)]
     return Design("green", [
-        Layer("dark_green", _union(moss), c.hgt(0.4), taper=20),
-        Layer("brown", _union(cones), c.hgt(1.0), taper=25),
-        Layer("brown", patch),
+        Layer("dark_green", _union(moss), c.hgt(0.4), taper=20, name="moss"),
+        Layer("brown", _union(cones), c.hgt(1.0), taper=25, name="pine cones"),
+        Layer("brown", patch, name="earth"),
         Layer("dark_brown", footprint, solids=[wood]),
-        Layer("dark_green", None, solids=[shift * foliage]),
+        Layer("dark_green", None, solids=[shift * foliage], name="foliage"),
     ])
 
 
@@ -1342,11 +1349,11 @@ def _ship(c: Ctx) -> Design:
 
     return Design("blue", [
         Layer("light_blue", away(waves), c.hgt(0.8), taper=15),
-        Layer("white", away(wake), c.hgt(0.7), taper=20),
-        Layer("white", away(foam), c.hgt(0.9), taper=25),
+        Layer("white", away(wake), c.hgt(0.7), taper=20, name="foam"),
+        Layer("white", away(foam), c.hgt(0.9), taper=25, name="foam"),
         Layer("wood", _poly(place(bottom_pts)), solids=[move * hull]),
         Layer("dark_brown", None, solids=[move * cabin, move * Part(roof.wrapped), move * mast]),
-        Layer("white", None, solids=[move * sails]),
+        Layer("white", None, solids=[move * sails], name="sails"),
     ])
 
 
@@ -1388,10 +1395,10 @@ def _bulb(c: Ctx) -> Design:
         end = np.array([r1 * math.cos(a), y0 + r1 * math.sin(a)])
         rays.append(_poly([tip, tuple(end + side), tuple(end - side)]))
     return Design("dark_grey", [
-        Layer("yellow", _union(rays), c.hgt(0.6), taper=20),
+        Layer("yellow", _union(rays), c.hgt(0.6), taper=20, name="rays"),
         Layer("black", _circle(0, y0, rs + 0.1), solids=[shift * insulator]),
         Layer("steel", None, solids=[shift * Pos(0, 0, 0) * socket]),
-        Layer("yellow", None, solids=[shift * bulb]),
+        Layer("yellow", None, solids=[shift * bulb], name="bulb"),
     ])
 
 
@@ -1424,9 +1431,9 @@ def _key(c: Ctx) -> Design:
     avoid = [(x, y0 - 0.05 * length, 0.25 * length) for x in np.linspace(-length / 2 + bow_r, length / 2 - 0.1 * length, 5)]
     sparkles = [_star(x, y, rr, 0.32 * rr, 4, 0) for x, y, rr in
                 c.scatter(int(c.area / 450), 2.0 * max(1, c.k), 2.6 * max(1, c.k), 0.5, avoid=avoid)]
-    return Design("dark_red", [Layer("white", _union(sparkles), c.hgt(0.6)),
-                               Layer("gold", gold, c.hgt(1.6), taper=15),
-                               Layer("gold", collar, c.hgt(2.2), taper=20)])
+    return Design("dark_red", [Layer("white", _union(sparkles), c.hgt(0.6), name="sparkles"),
+                               Layer("gold", gold, c.hgt(1.6), taper=15, name="key"),
+                               Layer("gold", collar, c.hgt(2.2), taper=20, name="key")])
 
 
 def _weight(c: Ctx) -> Design:
@@ -1459,9 +1466,9 @@ def _weight(c: Ctx) -> Design:
                                                                 avoid=[(0, y0, 0.75 * b)])]
     return Design("brown", [
         Layer("black", _union(cracks), height=-0.6),
-        Layer("dark_grey", _union(chips), c.hgt(0.8), taper=25),
-        Layer("dark_grey", _rect(-b / 2, y0 - b / 2, b / 2, y0 + b / 2), solids=[shift * iron]),
-        Layer("white", None, solids=[shift * Part(letters.wrapped)]),
+        Layer("dark_grey", _union(chips), c.hgt(0.8), taper=25, name="chips"),
+        Layer("dark_grey", _rect(-b / 2, y0 - b / 2, b / 2, y0 + b / 2), solids=[shift * iron], name="weight"),
+        Layer("white", None, solids=[shift * Part(letters.wrapped)], name="letters"),
     ])
 
 
@@ -1525,7 +1532,7 @@ def _sea(c: Ctx) -> Design:
     ripples = _sk(ripples - _union(feet)) if ripples is not None else None  # in the troughs only
     return Design("blue", [Layer("light_blue", ripples, c.hgt(0.4)),
                            Layer("blue", None, solids=waves),
-                           Layer("white", None, solids=caps)])
+                           Layer("white", None, solids=caps, name="foam")])
 
 
 def _dune(c: Ctx) -> Design:
@@ -1576,10 +1583,10 @@ def _dune(c: Ctx) -> Design:
         ribs += rb
     off = lambda sk: _sk(sk - foot) if sk is not None else None  # flat sand only
     return Design("sand", [Layer("sand", None, solids=[dune]),
-                           Layer("tan", None, solids=[skin] if skin.solids() else []),
-                           Layer("tan", off(_union(dots)), c.hgt(0.5), taper=30),
-                           Layer("white", off(_union(shells)), c.hgt(0.9), taper=15),
-                           Layer("white", off(_union(ribs)), c.hgt(0.5))])
+                           Layer("tan", None, solids=[skin] if skin.solids() else [], name="ripples"),
+                           Layer("tan", off(_union(dots)), c.hgt(0.5), taper=30, name="dots"),
+                           Layer("white", off(_union(shells)), c.hgt(0.9), taper=15, name="shells"),
+                           Layer("white", off(_union(ribs)), c.hgt(0.5), name="shells")])
 
 
 def _peak(c: Ctx, x0: float, y0: float, radius: float, height: float, below: float) -> Part:
@@ -1620,9 +1627,9 @@ def _mountain(c: Ctx) -> Design:
     boulders = [_blob(x, y, r, c.rng, 7, 0.25) for x, y, r in c.scatter(max(2, int(c.area / 500)), 1.2 * c.k, 2.0 * c.k, 1.5,
                                                                            avoid=keep_out)]
     return Design("green", [Layer("dark_green", _union(tufts), c.hgt(0.6), taper=25),
-                            Layer("grey", _union(boulders), c.hgt(1.2), taper=30),
-                            Layer("grey", None, solids=[rock]),
-                            Layer("white", None, solids=[snow] if snow.solids() else [])])
+                            Layer("grey", _union(boulders), c.hgt(1.2), taper=30, name="boulders"),
+                            Layer("grey", None, solids=[rock], name="mountain"),
+                            Layer("white", None, solids=[snow] if snow.solids() else [], name="snow")])
 
 
 def _thunderstorm(c: Ctx) -> Design:
@@ -1665,8 +1672,8 @@ def _thunderstorm(c: Ctx) -> Design:
             streaks.append(_polyline(d, MIN_LINE))
     sunk = c.hgt(0.6)
     return Design("dark_grey", [Layer("dark_grey", _union(puddles), height=-sunk),
-                                Layer("light_blue", _union(rings), height=-sunk + 0.3),
-                                Layer("light_blue", _union(streaks), c.hgt(0.6)),
+                                Layer("light_blue", _union(rings), height=-sunk + 0.3, name="ripples"),
+                                Layer("light_blue", _union(streaks), c.hgt(0.6), name="rain"),
                                 Layer("black", scorch),
                                 Layer("yellow", foot, solids=[bolt])])
 
@@ -1834,7 +1841,7 @@ def _mirror_holder(c: Ctx) -> Design:
         if c.p.mirror_colour == c.p.mirror_colour2:
             bands = [(c.p.mirror_colour, top)]
         for colour, band in bands:
-            layers.append(Layer(colour, None, solids=[place * Part(band.wrapped)]))
+            layers.append(Layer(colour, None, solids=[place * Part(band.wrapped)], name="handle", apart=True))
     loose = []
     if mask:  # the example masks, printed flat in a row beside the tile (+Y)
         y_row = float(outline_points(c.p)[:, 1].max()) + GRID_SPACING + MASK[1] / 2
@@ -1842,7 +1849,7 @@ def _mirror_holder(c: Ctx) -> Design:
         for k in range(n):
             x = (k - (n - 1) / 2) * (MASK[0] + GRID_SPACING)
             flat = Pos(x, y_row, c.p.mask_thickness / 2) * Rot(90, 0, 0) * Pos(0, 0, -MASK[1] / 2)  # front face (-Y) on the bed
-            loose.append(("black", Part((flat * _mask(c.p, c.rng)).wrapped)))
+            loose.append(("black", Part((flat * _mask(c.p, c.rng)).wrapped), "mask"))
     return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c),
                   loose=loose)
 
@@ -1878,7 +1885,7 @@ def _axis_dots(c: Ctx) -> list:
     out = []
     for colour, angle in (("red", 0), ("green", 90)):
         ray = Pos(0, c.cy, 0) * Rot(0, 0, angle) * Rot(0, 90, 0) * Cylinder(r, 1000, align=(Align.CENTER, Align.CENTER, Align.MIN))
-        out.append((colour, Part((ring & ray).wrapped)))
+        out.append((colour, Part((ring & ray).wrapped), "dot"))
     return out
 
 
@@ -2138,10 +2145,10 @@ def _laser_holder(c: Ctx) -> Design:
     plug = Pos(0, y_low - GRID_SPACING - cell_plug.bounding_box().max.Y, 0) * cell_plug
     if c.assembled:
         return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                      loose=[(name, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped)) for name, s in _laser_assembly(c)])
+                      loose=[(colour, Part((Pos(0, c.cy, c.p.thickness) * s).wrapped), name) for colour, s, name in _laser_assembly(c)])
     return Design("dark_grey", [Layer("steel", None, solids=[Pos(0, c.cy, 0) * _laser_housing(c)])],
-                  loose=[("steel", Part(loose.wrapped)), ("red", Part((flip * arrow).wrapped)), ("red", Part(cap.wrapped)),
-                         ("steel", Part(plug.wrapped))])
+                  loose=[("steel", Part(loose.wrapped), "cover"), ("red", Part((flip * arrow).wrapped), "line"),
+                         ("red", Part(cap.wrapped), "keycap"), ("steel", Part(plug.wrapped), "plug")])
 
 
 def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
@@ -2169,8 +2176,9 @@ def _laser_assembly(c: Ctx) -> list[tuple[str, Part]]:
     switch = (_box(cx - 6.9, cx + 6.9, -6.9, 6.9, top_rear - 5.0, top_rear)
               + _box(cx - 7.3, cx + 7.3, -7.3, 7.3, top_rear, top_rear + 5.0))
     cap = Pos(cx, 0, top_rear + 5.0 + KEYCAP[1]) * Rot(180, 0, 0) * _keycap(c.p.keycap_clearance)
-    return [("steel", Part(cover.wrapped)), ("red", arrow), ("steel", plug), ("light_grey", cell), ("gold", Part((module - lens).wrapped)),
-            ("red", Part(lens.wrapped)), ("black", switch), ("red", cap)]
+    return [("steel", Part(cover.wrapped), "cover"), ("red", arrow, "line"), ("steel", plug, "plug"), ("light_grey", cell, "cell"),
+            ("gold", Part((module - lens).wrapped), "laser"), ("red", Part(lens.wrapped), "lens"), ("black", switch, "switch"),
+            ("red", cap, "keycap")]
 
 
 def _laser_housing_corners(c: Ctx) -> np.ndarray:
@@ -2233,8 +2241,8 @@ def _bridge(c: Ctx) -> Design:
     return Design("green", [Layer("blue", river, height=water),
                             Layer("light_blue", _union(ripples), height=water + 0.3),
                             Layer("dark_green", _union(tufts), c.hgt(0.6), taper=25),
-                            Layer("grey", _union(stones), c.hgt(0.6), taper=30),
-                            Layer("grey", None, solids=[stone]),
+                            Layer("grey", _union(stones), c.hgt(0.6), taper=30, name="pebbles"),
+                            Layer("grey", None, solids=[stone], name="bridge"),
                             Layer("brown", None, solids=[dirt])])
 
 
@@ -2301,7 +2309,7 @@ def _bridge_arch(c: Ctx) -> Design:
                             Layer("light_blue", _union(ripples), height=water + 0.3),
                             Layer("dark_green", _union(tufts), c.hgt(0.6), taper=25),
                             Layer("dark_grey", None, solids=[deck]),
-                            Layer("white", None, solids=[dashes]),
+                            Layer("white", None, solids=[dashes], name="road lines"),
                             Layer("red", None, solids=[steel])])
 
 
@@ -2699,8 +2707,17 @@ def _raised(region: Sketch, height: float, taper: float, below: float = 0.0) -> 
     return out
 
 
+def body_colour(label: str) -> str:
+    """The colour (a PALETTE name) of a body labelled e.g. "green", "green (dot)" or "green 2"."""
+    return label.split(" ")[0]
+
+
 def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list[Part]]:
-    """Solids of one tile centred on the origin (bottom at z = 0), by colour.
+    """Solids of one tile centred on the origin (bottom at z = 0), by body: labelled with its
+    colour, plus its name when it has one ("green (dot)") or a number when another unnamed body
+    has that colour ("dark_brown 2"); see body_colour. Unrelated parts of one colour are separate bodies
+    (each layer, the bottom body, each named edge inlay or loose part), so one can be given
+    another filament in the slicer without the others.
 
     Each coloured piece is one solid from the bottom of its inlay up to its top; pieces of one
     colour are not fused together (a slicer treats touching parts of one body as one). Only
@@ -2720,13 +2737,21 @@ def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list
         later = _union(regions[i + 1:])
         if regions[i] is not None and later is not None:
             regions[i] = _sk(regions[i] - later)
-    bodies: dict[str, list[Part]] = {design.base: []}
+    # Bodies by (colour, name, number): unnamed parts get a body each (a new number), named
+    # ones share theirs; labelled at the end.
+    BASE = (design.base, "", 0)
+    bodies: dict[tuple, list[Part]] = {BASE: []}
+
+    def new_body(colour: str, name: str = "") -> list[Part]:
+        return bodies.setdefault((colour, name, 0 if name else len(bodies) + 1), [])
+
     base_raised = []
     cuts = []
     for layer, region in zip(design.layers, regions):
-        parts = bodies.setdefault(layer.color, [])
+        in_base = layer.color == design.base and not layer.apart
+        parts = [] if in_base else new_body(layer.color, layer.name)
         placed = [Pos(0, 0, top) * s for s in layer.solids]
-        if layer.color == design.base:
+        if in_base:
             base_raised += placed
         else:
             parts += placed
@@ -2734,7 +2759,7 @@ def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list
         if region is None or not region.faces():
             continue
         h = layer.height
-        if layer.color == design.base:
+        if in_base:
             if h < 0:  # a groove in the base
                 cuts.append(Pos(0, 0, top + h) * extrude(region, amount=-h))
             elif h > 0:  # raised in the base colour, standing on the top face
@@ -2758,29 +2783,44 @@ def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list
         except Exception:
             pass
         if fused is not None and _meshable(fused):
-            bodies[design.base] = [fused]
+            bodies[BASE] = [fused]
         else:
             log.info("game tile %s: base kept apart from its raised parts", p.tile_type)
-            bodies[design.base] = [base] + base_raised
+            bodies[BASE] = [base] + base_raised
     else:
-        bodies[design.base] = [base]
+        bodies[BASE] = [base]
     # The bottom of the tile as a body of its own (base_colour), up to just below the lowest
     # visible point of the top (inlays, grooves, sunk parts), on a 0.2 mm layer.
     split = _base_split(p, design, min((s.bounding_box().min.Z for s in cuts), default=top))
+    bottom = None
     if split:
         slab = Part(extrude(c.outline, amount=split).wrapped)
-        bodies[design.base][0] = Part((bodies[design.base][0] - slab).wrapped)
-        # The bottom body first; joined to other parts in that colour (e.g. white foam), if any.
-        bodies = {p.base_colour: [slab] + bodies.get(p.base_colour, []),
-                  **{name: parts for name, parts in bodies.items() if name != p.base_colour}}
-    for name, solid in design.edge:  # out of the base and the bottom body
-        for owner in (design.base, p.base_colour):
+        bodies[BASE][0] = Part((bodies[BASE][0] - slab).wrapped)
+        # The bottom body first, a body of its own (also when other parts have its colour, e.g.
+        # white foam).
+        bottom = (p.base_colour, "bottom", 0)
+        bodies = {bottom: [slab], **bodies}
+    for entry in design.edge:  # out of the base and the bottom body
+        solid = entry[1]
+        for owner in (BASE, bottom):
             if owner in bodies and bodies[owner]:
                 bodies[owner][0] = Part((bodies[owner][0] - solid).wrapped)
-        bodies.setdefault(name, []).append(solid)
-    for name, solid in design.loose:
-        bodies.setdefault(name, []).append(solid)
-    return {name: parts for name, parts in bodies.items() if parts}
+        new_body(entry[0], entry[2] if len(entry) > 2 else "").append(solid)
+    for entry in design.loose:
+        new_body(entry[0], entry[2] if len(entry) > 2 else "").append(entry[1])
+    # Labels: the colour with the body's name ("white (bottom)"), or unnamed the colour alone,
+    # numbered when there are more ("grey", "grey 2").
+    out, count = {}, {}
+    for (colour, name, _), parts in bodies.items():
+        if not parts:
+            continue
+        if name:
+            label = f"{colour} ({name})"
+        else:
+            count[colour] = count.get(colour, 0) + 1
+            label = colour if count[colour] == 1 else f"{colour} {count[colour]}"
+        out[label] = parts
+    return out
 
 
 BASE_LAYER = 0.2  # mm; the bottom body ends on a multiple of this
@@ -2821,7 +2861,7 @@ def colors_used(p: TileParams) -> list[str]:
     for layer in design.layers:
         if layer.color not in names and (layer.region is not None or layer.solids):
             names.append(layer.color)
-    for name, _ in design.edge + design.loose:
+    for name, *_ in design.edge + design.loose:
         if name not in names:
             names.append(name)
     if p.tile_type not in CONNECTOR_TYPES and p.base_colour and p.base_colour != design.base:
@@ -2833,14 +2873,14 @@ def build_tiles(p: TileParams, assembled: bool = False) -> Compound:
     """All tiles in a grid, as one body per colour (labelled with the colour name); assembled:
     the laser holder's loose parts in place, with its bought parts (for the preview)."""
     validate(p)
-    by_color: dict[str, list[Part]] = {}
+    by_label: dict[str, list[Part]] = {}
     for i, (x, y) in enumerate(_layout(p)):
         for name, solids in _bodies(p, p.seed * 1000 + i, assembled).items():
-            by_color.setdefault(name, []).extend(Pos(x, y, 0) * s for s in solids)
+            by_label.setdefault(name, []).extend(Pos(x, y, 0) * s for s in solids)
     children = []
-    for name, solids in by_color.items():
+    for name, solids in by_label.items():
         body = Compound(children=[Part(s.wrapped) if not isinstance(s, Part) else s for s in solids])
-        body.label, body.color = name, Color(*PALETTE[name])
+        body.label, body.color = name, Color(*PALETTE[body_colour(name)])
         children.append(body)
     return Compound(children=children, label=f"game_tile_{p.tile_type}")
 
