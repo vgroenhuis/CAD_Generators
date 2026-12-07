@@ -1722,6 +1722,48 @@ MIRROR_ANGLE = 135  # degrees: the cradle along the diagonal from (-x, +y) to (+
 MIRROR_DOT = (2.0, 1.0)  # mm: radius and depth of the red (+X) and green (+Y) half discs in the tile's side walls (as on an AprilTag cube)
 MIRROR_CAP = 10.0  # mm, the handle's top in two colours, the upper half TileParams.mirror_colour, the lower mirror_colour2; not below the cradle's top
 MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out from the disc), rounding of its outer edges
+# A wafer, the target of the toy EUV machine: a printed disc as large as the acrylic one (so it fits
+# the same slot), white with a grid of dies inlaid in grey on its front, a notch at the top; it
+# stands in a holder like the mirror's, its cradle along Y, so it faces +X (wafer_holder).
+MIRROR_TYPES = ("mirror_holder", "mask_holder", "wafer_holder")  # the holders with the disc's slot, handle and axis dots
+WAFER_ANGLE = 90  # degrees: the cradle along Y, the handle to -X, so the wafer faces +X
+WAFER_DIES = (5.0, 0.5, 0.4, 18.0)  # mm: the die grid's pitch, its lines' width, their depth (inlay), the radius complete dies stay within
+WAFER_NOTCH = 1.0  # mm, the depth of the 90 degree V notch at the wafer's top
+
+
+def _holder_angle(tile_type: str) -> float:
+    """The holder's cradle direction: along the diagonal for the mirror and mask holders (the
+    mirror faces +X and +Y), along Y for the wafer holder (the wafer faces +X)."""
+    return WAFER_ANGLE if tile_type == "wafer_holder" else MIRROR_ANGLE
+
+
+def _wafer() -> tuple[Part, Part]:
+    """The wafer as printed, face down (front on the bed at z = 0, the notch towards +Y): the
+    white disc and the grey die lines inlaid in its front, WAFER_DIES[2] deep. Only complete dies
+    (within WAFER_DIES[3] of the centre) are drawn, one centred on the disc's centre (where the
+    beam aims)."""
+    pitch, line, depth, r_in = WAFER_DIES
+    r, t = MIRROR_DIAMETER / 2, MIRROR_THICKNESS
+    disc = Cylinder(r, t, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    notch = Pos(0, r, 0) * extrude(Polygon((0, -WAFER_NOTCH), (WAFER_NOTCH, 0.01), (-WAFER_NOTCH, 0.01), align=None), amount=t)
+    disc = disc - notch
+    n = int(r_in // pitch) + 1
+    cells, dies = [], []
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            x, y = i * pitch, j * pitch
+            if math.hypot(abs(x) + pitch / 2, abs(y) + pitch / 2) <= r_in:
+                cells.append(_box(x - pitch / 2 - line / 2, x + pitch / 2 + line / 2, y - pitch / 2 - line / 2, y + pitch / 2 + line / 2, 0, depth))
+                dies.append(_box(x - pitch / 2 + line / 2, x + pitch / 2 - line / 2, y - pitch / 2 + line / 2, y + pitch / 2 - line / 2, -1, depth + 1))
+    area = Part(cells[0].fuse(*cells[1:]).wrapped)
+    lines = Part((area - dies).wrapped)
+    return Part((disc - lines).wrapped), lines
+
+
+def _wafer_standing() -> Location:
+    """From the printed wafer (_wafer) to the wafer standing in its slot, in the cradle's frame:
+    its front facing -y (as the mirror's), the notch up, its centre BEAM_HEIGHT up."""
+    return Pos(0, -MIRROR_THICKNESS / 2, BEAM_HEIGHT) * Rot(0, 0, 180) * Rot(90, 0, 0)
 # (deep enough to pinch at the top: by default it is no higher than the disc, 40 mm, so it
 # hides no tags of pieces behind it)
 
@@ -1779,7 +1821,7 @@ def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
         w, t, _ = MIRROR_HANDLE
         face = MIRROR_THICKNESS / 2 + MIRROR_GAP
         box += [[-w / 2, face + t], [w / 2, face + t]]
-    return _rotate(np.array(box), MIRROR_ANGLE) + (0.0, c.cy)
+    return _rotate(np.array(box), _holder_angle(c.p.tile_type)) + (0.0, c.cy)
 
 
 def _mirror_holder(c: Ctx) -> Design:
@@ -1830,7 +1872,7 @@ def _mirror_holder(c: Ctx) -> Design:
         slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0) + chamfer
     holder = cradle - slot
     layers = []
-    place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
+    place = Pos(0, c.cy, 0) * Rot(0, 0, _holder_angle(c.p.tile_type))
     if c.p.mirror_handle > 0:
         handle = _mirror_handle(gap, -sink, c.p.mirror_handle)
         z_cap = max(c.p.mirror_handle - MIRROR_CAP, height)
@@ -1853,6 +1895,10 @@ def _mirror_holder(c: Ctx) -> Design:
             x = (k - (n - 1) / 2) * (MASK[0] + GRID_SPACING)
             part = Rot(-90, 0, 0) * Pos(0, 0, -MASK[1] / 2) * _mask(c.p, c.rng)  # back face (+Y) on the bed, the keys up
             loose.append(("black", Part((Pos(x, y_row, -part.bounding_box().min.Z) * part).wrapped), "mask"))
+    if c.p.tile_type == "wafer_holder":  # the wafer, printed face down beside the tile (+Y)
+        y_row = float(outline_points(c.p)[:, 1].max()) + GRID_SPACING + MIRROR_DIAMETER / 2
+        disc, lines = _wafer()
+        loose += [("white", Part((Pos(0, y_row, 0) * disc).wrapped), "wafer"), ("grey", Part((Pos(0, y_row, 0) * lines).wrapped), "dies")]
     return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c),
                   loose=loose)
 
@@ -2550,6 +2596,12 @@ TILE_TYPES = {
                             f"{MASK[0]:g} x {MASK[1]:g} mm plate (0.5 mm thick by default) with square holes on a grid (5 x 4 cells of "
                             "6 mm, 0.7 mm bars, by default; the middle row, or the one below the middle, at the mirror's centre), so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile, keyed (a thick top edge and a ledge above the rim at the front) so they go in only one way round; handle and AprilTag-cube dots as on the mirror holder"),
+    "wafer_holder": TileType("Wafer holder", "Objects", _mirror_holder,
+                             f"slotted cradle along Y that holds a wafer upright, facing +X (the beam comes in along -X), the "
+                             f"target of the toy EUV machine: a printed white disc, Ø{MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
+                             f"like the acrylic mirror (it fits the same slot), with a grid of {WAFER_DIES[0]:g} mm dies inlaid in grey "
+                             f"on its front, one centred where the beam aims ({BEAM_HEIGHT:g} mm above the tile's top), and a notch at "
+                             "its top; printed face down beside the tile; crush ribs, handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
@@ -2668,7 +2720,7 @@ def validate(p: TileParams) -> None:
         raise ValueError("Colour depth must be at least 0.2 mm and leave at least 1 mm of base below it.")
     if p.base_colour and p.base_colour not in PALETTE:
         raise ValueError(f"Unknown base colour '{p.base_colour}'; choose one of: {', '.join(PALETTE)}.")
-    if p.tile_type in ("mirror_holder", "mask_holder"):
+    if p.tile_type in MIRROR_TYPES:
         if not 0 <= p.mirror_rib <= 0.9:
             raise ValueError("Crush ribs must be between 0 (none: glue the plate) and 0.9 mm.")
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
@@ -2695,7 +2747,7 @@ def validate(p: TileParams) -> None:
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
             raise ValueError("The holder's cradle and handle do not fit on this tile: make the tile larger "
-                             f"(a square needs at least {40 if p.tile_type == 'mask_holder' else 35} mm"
+                             f"(a square needs at least {35 if p.tile_type == 'mirror_holder' else 40} mm"
                              f"{', a circle or hexagon 48' if p.tile_type == 'mask_holder' else ''}).")
     if p.tile_type == "laser_holder":
         c = Ctx(p, 0)
@@ -2882,6 +2934,8 @@ def _layout(p: TileParams) -> list[tuple[float, float]]:
     if p.tile_type == "mask_holder" and p.mask_count:  # its masks in a row beside each tile (+Y)
         h += GRID_SPACING + MASK[1]
         w = max(w, p.mask_count * (MASK[0] + GRID_SPACING) - GRID_SPACING)
+    if p.tile_type == "wafer_holder":  # its wafer beside each tile (+Y)
+        h += GRID_SPACING + MIRROR_DIAMETER
     if p.tile_type == "laser_holder":  # its cover beside each tile (+Y)
         h += GRID_SPACING + 2 * LASER_FRONT[1] + GRID_SPACING + 16.0  # and the cell's plug (-Y)
     n = 1
@@ -2929,11 +2983,19 @@ def build_tiles(p: TileParams, assembled: bool = False) -> Compound:
 def mirror_discs(p: TileParams) -> Compound:
     """The acrylic discs standing in the mirror holders, as placed by build_tiles: for the
     preview only (they are bought, not printed)."""
-    if p.tile_type not in ("mirror_holder", "mask_holder"):
-        raise ValueError("Only the mirror and mask holders hold a mirror or mask.")
+    if p.tile_type not in MIRROR_TYPES:
+        raise ValueError("Only the mirror, mask and wafer holders hold a mirror, mask or wafer.")
     validate(p)
     c = Ctx(p, p.seed)
-    place = Pos(0, c.cy, p.thickness) * Rot(0, 0, MIRROR_ANGLE)
+    place = Pos(0, c.cy, p.thickness) * Rot(0, 0, _holder_angle(p.tile_type))
+    if p.tile_type == "wafer_holder":  # the printed wafer standing in its slot
+        disc, lines = _wafer()
+        children = []
+        for part, label, colour in ((disc, "wafer", "white"), (lines, "dies", "grey")):
+            body = Compound(children=[Part((Pos(x, y, 0) * place * _wafer_standing() * part).wrapped) for x, y in _layout(p)])
+            body.label, body.color = label, Color(*PALETTE[colour])
+            children.append(body)
+        return Compound(children=children, label="mirror")
     disc = place * (Pos(0, 0, BEAM_HEIGHT) * Cylinder(MIRROR_DIAMETER / 2, MIRROR_THICKNESS, rotation=(90, 0, 0)))
     discs = Compound(children=[Pos(x, y, 0) * disc for x, y in _layout(p)])
     discs.label, discs.color = "mirror", Color(0.8, 0.88, 0.93)

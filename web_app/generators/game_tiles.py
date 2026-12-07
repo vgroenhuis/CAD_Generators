@@ -27,7 +27,7 @@ from cad_common.mesh_export import meshes_of, meshes_to_3mf, meshes_to_glb
 from cad_common.mesh_fuzz import fuzz, hills, subdivide
 from cad_common.thumbnail import render_png
 from game_tiles_app.game_tile_model import (
-	DEFAULT_ROUGH_SIZE, HILLS, MAX_COUNT, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, body_colour, build_tiles, colors_used, describe, mirror_discs,
+	DEFAULT_ROUGH_SIZE, HILLS, MIRROR_TYPES, MAX_COUNT, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, body_colour, build_tiles, colors_used, describe, mirror_discs,
 	outline_points, validate,
 )
 from web_app import code_versions
@@ -130,7 +130,7 @@ def _params(
 		rough_size = -1.0  # also when there is no rough top to size
 	if hill_height < 0 or hill_height == own_hills[0]:
 		hill_height = -1.0
-	if tile_type not in ("mirror_holder", "mask_holder"):
+	if tile_type not in MIRROR_TYPES:
 		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
 		mirror_colour2 = DEFAULT.mirror_colour2
 	if tile_type != "mask_holder":
@@ -276,8 +276,8 @@ def _mirror_glb(p: TileParams) -> bytes:
 def mirror_glb(p: TileParams = Depends(_params)):
 	"""The mirror holder's acrylic discs (or the mask holder's first masks) where they stand, to
 	show with the tile (preview only)."""
-	if p.tile_type not in ("mirror_holder", "mask_holder"):
-		raise HTTPException(status_code=400, detail="Only the mirror and mask holders hold a mirror or mask.")
+	if p.tile_type not in MIRROR_TYPES:
+		raise HTTPException(status_code=400, detail="Only the mirror, mask and wafer holders hold a mirror, mask or wafer.")
 	return glb_response(_mirror_glb(p))
 
 

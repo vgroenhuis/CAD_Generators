@@ -261,8 +261,9 @@ async function updateMirror() {
 		if (model !== currentModel || query !== mirrorQuery) return;  // replaced meanwhile
 		gltf.scene.traverse((child) => {
 			if (!child.isMesh) return;
-			// A mask keeps its own colour (black); a mirror looks silvery.
-			const mask = /mask/i.test(child.name || "") || /mask/i.test(child.parent?.name || "");
+			// A mask or a wafer (printed parts) keeps its own colour; a mirror looks silvery.
+			let mask = false;
+			for (let node = child; node && node !== gltf.scene; node = node.parent) mask ||= /mask|wafer|dies/i.test(node.name || "");
 			child.material = mask
 				? new THREE.MeshStandardMaterial({ color: child.material.color, metalness: 0.0, roughness: 0.6 })
 				: new THREE.MeshStandardMaterial({ color: 0xe6f0f6, metalness: 0.15, roughness: 0.1 });
@@ -356,7 +357,7 @@ async function onGenerate() {
 		downloadBtn.disabled = false;
 		downloadStepBtn.disabled = false;
 		setStatus(`Generated, ${info.colors.length} colours. Drag to rotate.`);
-		mirrorQuery = ["mirror_holder", "mask_holder"].includes(params.tile_type) ? query.toString() : null;
+		mirrorQuery = ["mirror_holder", "mask_holder", "wafer_holder"].includes(params.tile_type) ? query.toString() : null;
 		updateMirror();
 		showMeshStats(query, mine);
 	} catch (exc) {
@@ -489,7 +490,7 @@ function updateTypeFields() {
 	const connector = typeSelect.value.startsWith("connector");
 	document.getElementById("tile-row").hidden = connector;
 	document.getElementById("connector-row").hidden = !connector;
-	const holder = ["mirror_holder", "mask_holder"].includes(typeSelect.value);
+	const holder = ["mirror_holder", "mask_holder", "wafer_holder"].includes(typeSelect.value);
 	document.getElementById("mirror-row").hidden = !holder;
 	document.getElementById("mirror-show-row").hidden = !holder;
 	document.getElementById("mirror-colour-row").hidden = !holder;
@@ -497,7 +498,7 @@ function updateTypeFields() {
 	document.getElementById("mask-grid-row").hidden = typeSelect.value !== "mask_holder";
 	document.getElementById("mask-bar-row").hidden = typeSelect.value !== "mask_holder";
 	document.getElementById("mask-fill-row").hidden = typeSelect.value !== "mask_holder";
-	document.getElementById("show-mirror-text").textContent = typeSelect.value === "mask_holder" ? "Show the mirror and mask" : "Show the mirror";
+	document.getElementById("show-mirror-text").textContent = {mask_holder: "Show the mirror and mask", wafer_holder: "Show the wafer"}[typeSelect.value] || "Show the mirror";
 	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector;
