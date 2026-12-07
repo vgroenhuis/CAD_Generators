@@ -1795,14 +1795,11 @@ def _mirror_holder(c: Ctx) -> Design:
                        for u, wall, top in ((-9.0, gap, height - 1.2), (9.0, gap, height - 1.2), (0.0, -gap, front_top))]
     if mask:
         # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask, its
-        # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); two crush ribs
-        # on the rim press the mask against the disc.
+        # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); no ribs: the
+        # mask stands loosely between the rim and the disc.
         front = -(MIRROR_THICKNESS / 2 + c.p.mask_thickness + MIRROR_GAP)
         half = MASK[0] / 2 + MIRROR_GAP
-        mslot = _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0)
-        if rib > 0:
-            mslot = mslot - [Pos(u, front - (rib_r - rib), MASK_LIFT) * _rib(rib_r, height - 1.2 - MASK_LIFT) for u in (-12.0, 12.0)]
-        slot = slot + mslot
+        slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0)
     holder = cradle - slot
     layers = []
     place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
