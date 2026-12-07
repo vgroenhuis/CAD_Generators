@@ -1790,9 +1790,11 @@ def _mirror_holder(c: Ctx) -> Design:
     rib_r = 0.5
     rib = c.p.mirror_rib
     if rib > 0:
-        front_top = MASK_LIFT - rib_r if mask else height - 1.2  # its lead-in below the mask's floor
+        # In the mask holder all three end below the mask's floor (the front one's lead-in must, the
+        # back ones as high, so the disc is gripped evenly and does not tilt).
+        top = MASK_LIFT - rib_r if mask else height - 1.2
         slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, top)
-                       for u, wall, top in ((-9.0, gap, height - 1.2), (9.0, gap, height - 1.2), (0.0, -gap, front_top))]
+                       for u, wall in ((-9.0, gap), (9.0, gap), (0.0, -gap))]
     if mask:
         # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask, its
         # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); no ribs: the
