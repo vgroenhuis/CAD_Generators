@@ -1717,14 +1717,20 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # wall (the rim), so a beam is reflected where the mask has a hole and blocked elsewhere;
 # printed flat beside the tile.
 MASK = (40.0, 40.0, 1.0)  # mm: width, height, thickness
-MASK_GRID = (5.0, 7, 6, 7.5)  # mm cell, columns, rows, the pattern's bottom above the tile's top (above the cradle)
+MASK_GRID = (5.0, 7, 6, 6.0)  # mm cell, columns, rows, the pattern's bottom above the mask's bottom (above the rim)
 MASK_HOLE = 3.8  # mm, a square hole in a cell (1.2 mm bars between holes keep the plate in one piece)
-MASK_CRADLE = (45.0, 2.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope
+MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
+MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
 
 def _plate_spec(c: Ctx) -> float:
     """The holder's cradle length."""
     return MASK_CRADLE[0] if c.p.tile_type == "mask_holder" else MIRROR_CRADLE[0]
+
+
+def _cradle_height(tile_type: str) -> float:
+    """The holder's cradle height above the tile's top."""
+    return MASK_CRADLE[2] if tile_type == "mask_holder" else MIRROR_CRADLE[2]
 
 
 def _mask_y() -> float:
@@ -1755,7 +1761,7 @@ def _mirror_holder(c: Ctx) -> Design:
     mirror reflects a beam only through the holes; its masks are printed beside the tile."""
     mask = c.p.tile_type == "mask_holder"
     length = _plate_spec(c)
-    _, width, height = MIRROR_CRADLE
+    width, height = MIRROR_CRADLE[1], _cradle_height(c.p.tile_type)
     sink = min(0.6, c.p.thickness - 1.0)
     end = MASK_CRADLE[1] if mask else 3.0  # the cradle's ends slope 45 degrees down from the top this far
     profile = [(-length / 2, -sink), (length / 2, -sink), (length / 2, height - end), (length / 2 - end, height),
@@ -1772,17 +1778,20 @@ def _mirror_holder(c: Ctx) -> Design:
     # the other, with a pointed top that guides the plate in.
     rib_r = 0.5
     rib = c.p.mirror_rib
+    if rib > 0:
+        front_top = MASK_LIFT - rib_r if mask else height - 1.2  # its lead-in below the mask's floor
+        slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, top)
+                       for u, wall, top in ((-9.0, gap, height - 1.2), (9.0, gap, height - 1.2), (0.0, -gap, front_top))]
     if mask:
-        # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask;
-        # the crush ribs, two on the back wall and two on the rim, squeeze disc and mask together.
+        # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask, its
+        # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); two crush ribs
+        # on the rim press the mask against the disc.
         front = -(MIRROR_THICKNESS / 2 + MASK[2] + MIRROR_GAP)
         half = MASK[0] / 2 + MIRROR_GAP
-        slot = slot + _box(-half, half, front, -MIRROR_THICKNESS / 2, 0.0, 100.0)
-        ribs = ((-9.0, gap), (9.0, gap), (-12.0, front), (12.0, front))
-    else:
-        ribs = ((-9.0, gap), (9.0, gap), (0.0, -gap))
-    if rib > 0:
-        slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, height - 1.2) for u, wall in ribs]
+        mslot = _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0)
+        if rib > 0:
+            mslot = mslot - [Pos(u, front - (rib_r - rib), MASK_LIFT) * _rib(rib_r, height - 1.2 - MASK_LIFT) for u in (-12.0, 12.0)]
+        slot = slot + mslot
     holder = cradle - slot
     layers = []
     place = Pos(0, c.cy, 0) * Rot(0, 0, MIRROR_ANGLE)
@@ -2452,7 +2461,7 @@ TILE_TYPES = {
     "mask_holder": TileType("Mask holder (reticle)", "Objects", _mirror_holder,
                             f"slotted cradle along the diagonal that holds a mirror (the {MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
                             f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
-                            f"the slot's rim: a black {MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate with {MASK_HOLE:g} mm square "
+                            f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black {MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate with {MASK_HOLE:g} mm square "
                             f"holes on a {MASK_GRID[0]:g} mm grid, so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
@@ -2580,8 +2589,9 @@ def validate(p: TileParams) -> None:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.mirror_colour not in PALETTE:
             raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
-        if p.mirror_handle != 0 and not MIRROR_CRADLE[2] + 3 <= p.mirror_handle <= 150:
-            raise ValueError(f"The handle must be 0 (none) or between {MIRROR_CRADLE[2] + 3:g} and 150 mm high.")
+        low = _cradle_height(p.tile_type) + 3
+        if p.mirror_handle != 0 and not low <= p.mirror_handle <= 150:
+            raise ValueError(f"The handle must be 0 (none) or between {low:g} and 150 mm high.")
         c = Ctx(p, 0)
         if not all(c.inside(x, y, 0.5) for x, y in _mirror_cradle_corners(c)):
             raise ValueError("The holder's cradle and handle do not fit on this tile: make the tile larger "
@@ -2798,7 +2808,7 @@ def mirror_discs(p: TileParams) -> Compound:
     children = [discs]
     if p.tile_type == "mask_holder" and p.mask_count:  # each tile's first mask (its pattern as printed) in front
         for i, (x, y) in enumerate(_layout(p)):
-            body = Part((Pos(x, y, 0) * place * Pos(0, _mask_y(), 0) * _mask(Ctx(p, p.seed * 1000 + i).rng)).wrapped)
+            body = Part((Pos(x, y, 0) * place * Pos(0, _mask_y(), MASK_LIFT) * _mask(Ctx(p, p.seed * 1000 + i).rng)).wrapped)
             body.label, body.color = "mask", Color(*PALETTE["black"])
             children.append(body)
     return Compound(children=children, label="mirror")
