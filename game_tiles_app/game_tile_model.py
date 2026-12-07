@@ -1734,6 +1734,8 @@ MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams
 MASK_AREA = (35.0, 6.0, 38.0)  # mm: the hole pattern's width, its lowest and highest point above the mask's bottom (above the rim)
 MASK_MAX_GRID = (15, 13)  # columns, rows at most
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
+MASK_TOP = (1.5, 2.0)  # mm: the mask's thick top edge, out from its front face, high (MASK_AREA ends below it)
+MASK_KEY = (1.0, 0.7, 0.3)  # mm: the ledge on the mask's front just above the rim: out from the face, high, gap to the rim
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
 
@@ -1849,8 +1851,8 @@ def _mirror_holder(c: Ctx) -> Design:
         n = c.p.mask_count
         for k in range(n):
             x = (k - (n - 1) / 2) * (MASK[0] + GRID_SPACING)
-            flat = Pos(x, y_row, c.p.mask_thickness / 2) * Rot(90, 0, 0) * Pos(0, 0, -MASK[1] / 2)  # front face (-Y) on the bed
-            loose.append(("black", Part((flat * _mask(c.p, c.rng)).wrapped), "mask"))
+            part = Rot(-90, 0, 0) * Pos(0, 0, -MASK[1] / 2) * _mask(c.p, c.rng)  # back face (+Y) on the bed, the keys up
+            loose.append(("black", Part((Pos(x, y_row, -part.bounding_box().min.Z) * part).wrapped), "mask"))
     return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c),
                   loose=loose)
 
@@ -1873,7 +1875,15 @@ def _mask(p: TileParams, rng) -> Part:
         z = zc + (i - i_c) * cell
         holes.append(_box(x - hole / 2, x + hole / 2, -t, t, z - hole / 2, z + hole / 2))
     tool = Part(holes[0].fuse(*holes[1:]).wrapped) if len(holes) > 1 else holes[0]
-    return Part((plate - tool).wrapped)
+    # Keys, so it only goes in one way round (the grid would be off otherwise), both on the
+    # front face (it prints back face down): a thick top edge, which in any other way up than
+    # upright would have to go down into the slot, and a ledge just above the rim, which with the
+    # mask turned front to back would be between it and the disc. Turned 90 degrees, both run
+    # down into the slot.
+    rim = MASK_CRADLE[2] - MASK_LIFT
+    top = _box(-w / 2, w / 2, -t / 2 - MASK_TOP[0], t / 2, h - MASK_TOP[1], h)
+    key = _box(-w / 2, w / 2, -t / 2 - MASK_KEY[0], t / 2, rim + MASK_KEY[2], rim + MASK_KEY[2] + MASK_KEY[1])
+    return Part((plate - tool + top + key).wrapped)
 
 
 def _axis_dots(c: Ctx) -> list:
@@ -2511,7 +2521,7 @@ TILE_TYPES = {
                             f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black "
                             f"{MASK[0]:g} x {MASK[1]:g} mm plate (0.5 mm thick by default) with square holes on a grid (5 x 4 cells of "
                             "6 mm, 0.7 mm bars, by default; the middle row, or the one below the middle, at the mirror's centre), so a beam is reflected only through the holes; facing +X and +Y; example "
-                            "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
+                            "masks with random patterns are printed beside the tile, keyed (a thick top edge and a ledge above the rim at the front) so they go in only one way round; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
     "connector_corners": TileType("Connector", "Special", _connector,
