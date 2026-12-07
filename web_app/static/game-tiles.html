@@ -121,6 +121,10 @@
 				<div><label for="mask_clearance">Mask clearance (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="mask_clearance" title="Play between the mask and the holder's rim, so the mask slides in and out (it stands against the mirror; the slot is open at both ends, so it also slides left and right). Larger if it is hard to insert."></div>
 			</div>
+			<div class="row" id="mask-fill-row" hidden>
+				<div><label for="mask_fill">Solid cell chance</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="mask_fill" title="The chance (0 to 1) that a cell of an example mask is left solid; the others are holes. 0.3 by default, so most cells are open. 0: all holes; 1: all solid but one hole. The Variation number gives other patterns."></div>
+			</div>
 			<div class="row" id="mirror-colour-row" hidden>
 				<div><label for="mirror_colour">Handle top colour</label>
 				<select id="mirror_colour" title="The upper 5 mm of the handle's top; with the band below it a colour code to tell mirrors apart (e.g. by focal length)."></select></div>

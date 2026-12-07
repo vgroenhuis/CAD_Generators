@@ -83,6 +83,7 @@ class TileParams:
     mask_bar: float = 0.7  # mask holder only: the bars between the holes
     mask_clearance: float = 0.2  # mask holder only: play between the mask and the rim, so it slides in and out
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
+    mask_fill: float = 0.3  # mask holder only: the chance that a cell of an example mask is left solid (no hole)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1733,7 +1734,6 @@ MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams
 MASK_AREA = (35.0, 6.0, 38.0)  # mm: the hole pattern's width, its lowest and highest point above the mask's bottom (above the rim)
 MASK_MAX_GRID = (15, 13)  # columns, rows at most
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
-MASK_FILL = 0.2  # chance that a mask's cell is left solid (no hole), so most cells are open
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
 
@@ -1857,7 +1857,7 @@ def _mirror_holder(c: Ctx) -> Design:
 
 def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
-    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes (each cell solid with chance MASK_FILL) on a grid of
+    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes (each cell solid with chance mask_fill) on a grid of
     mask_columns x mask_rows cells (mask_bar between them), centred across, its centre row
     (_mask_centre_row) at the disc's centre; at least one hole."""
     w, h, t = MASK[0], MASK[1], p.mask_thickness
@@ -1866,7 +1866,7 @@ def _mask(p: TileParams, rng) -> Part:
     hole = cell - p.mask_bar
     zc, i_c = BEAM_HEIGHT - MASK_LIFT, _mask_centre_row(p)
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
-    picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() >= MASK_FILL] or [(rows // 2, cols // 2)]
+    picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() >= p.mask_fill] or [(rows // 2, cols // 2)]
     holes = []
     for i, j in picks:
         x = (j - (cols - 1) / 2) * cell
@@ -2636,6 +2636,8 @@ def validate(p: TileParams) -> None:
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.tile_type == "mask_holder":
+            if not 0 <= p.mask_fill <= 1:
+                raise ValueError("The chance of a solid cell must be between 0 (all holes) and 1 (all solid; one hole stays).")
             if not 0 <= p.mask_clearance <= 3.0:
                 raise ValueError("The mask clearance must be between 0 and 3 mm.")
             if not 0.1 <= p.mask_thickness <= 3.0:
@@ -2951,6 +2953,7 @@ def main() -> None:
     ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
     ap.add_argument("--mask-columns", type=int, default=5, help="mask holder: the masks' grid, columns")
     ap.add_argument("--mask-rows", type=int, default=4, help="mask holder: the masks' grid, rows")
+    ap.add_argument("--mask-fill", type=float, default=0.3, help="mask holder: chance that a mask cell is solid (0 to 1)")
     ap.add_argument("--mask-clearance", type=float, default=0.2, help="mask holder: play between the mask and the rim (mm)")
     ap.add_argument("--mask-bar", type=float, default=0.7, help="mask holder: the bars between the holes (mm)")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
@@ -2963,7 +2966,7 @@ def main() -> None:
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour, mirror_colour2=a.mirror_colour2,
                    mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
                    keycap_clearance=a.keycap_clearance, mask_thickness=a.mask_thickness, mask_columns=a.mask_columns,
-                   mask_rows=a.mask_rows, mask_bar=a.mask_bar, mask_clearance=a.mask_clearance)
+                   mask_rows=a.mask_rows, mask_bar=a.mask_bar, mask_clearance=a.mask_clearance, mask_fill=a.mask_fill)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")

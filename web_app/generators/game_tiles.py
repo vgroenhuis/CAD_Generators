@@ -109,6 +109,7 @@ def _params(
 	mask_bar: float = Query(TileParams.mask_bar, ge=0, le=100),
 	mirror_colour2: str = Query(TileParams.mirror_colour2, max_length=20),  # mirror and mask holder
 	mask_clearance: float = Query(TileParams.mask_clearance, ge=0, le=100),  # mask holder only
+	mask_fill: float = Query(TileParams.mask_fill, ge=0, le=100),  # mask holder only
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -135,14 +136,14 @@ def _params(
 	if tile_type != "mask_holder":
 		mask_count, mask_thickness = DEFAULT.mask_count, DEFAULT.mask_thickness
 		mask_columns, mask_rows, mask_bar = DEFAULT.mask_columns, DEFAULT.mask_rows, DEFAULT.mask_bar
-		mask_clearance = DEFAULT.mask_clearance
+		mask_clearance, mask_fill = DEFAULT.mask_clearance, DEFAULT.mask_fill
 	if tile_type != "laser_holder":
 		cell_rib, cell_rib_width, cover_gap = DEFAULT.cell_rib, DEFAULT.cell_rib_width, DEFAULT.cover_gap
 		keycap_clearance = DEFAULT.keycap_clearance
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
 				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance, mask_thickness, mask_columns, mask_rows,
-				   mask_bar, mask_clearance, mirror_colour2)
+				   mask_bar, mask_clearance, mirror_colour2, mask_fill)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -152,7 +153,7 @@ def _params(
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
 LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance",
-				"mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mirror_colour2", "mask_clearance")
+				"mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mirror_colour2", "mask_clearance", "mask_fill")
 
 
 def _key(p: TileParams) -> tuple:
