@@ -81,7 +81,7 @@ class TileParams:
     mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
     mask_rows: int = 4  # mask holder only: and rows up
     mask_bar: float = 0.7  # mask holder only: the bars between the holes
-    mask_clearance: float = 0.5  # mask holder only: play between the mask and the rim (and at each side), so it slides in and out
+    mask_clearance: float = 0.5  # mask holder only: play between the mask and the rim, so it slides in and out
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
 
 
@@ -1797,13 +1797,13 @@ def _mirror_holder(c: Ctx) -> Design:
         slot = slot - [Pos(u, wall + math.copysign(rib_r - rib, wall), 0) * _rib(rib_r, top)
                        for u, wall in ((-9.0, gap), (9.0, gap), (0.0, -gap))]
     if mask:
-        # The mask's straight slot from the disc's face to the rim, mask_clearance beyond the mask
-        # (and at each side), its floor MASK_LIFT up (below it the disc's front rib still clamps
-        # the disc); no ribs: the mask slides in and out. The rim's top edge is chamfered 1 mm (45
-        # degrees) to guide it in.
+        # The mask's straight slot from the disc's face to the rim, mask_clearance beyond the mask,
+        # its floor MASK_LIFT up (below it the disc's front rib still clamps the disc), open at
+        # both ends of the cradle so the mask slides left and right; no ribs: it slides in and out.
+        # The rim's top edge is chamfered 1 mm (45 degrees) to guide it in.
         play = c.p.mask_clearance
         front = -(MIRROR_THICKNESS / 2 + c.p.mask_thickness + play)
-        half = MASK[0] / 2 + play
+        half = 100.0  # through both ends
         lead = 1.0
         chamfer = extrude(Plane.YZ * Polygon((front + 0.01, height - lead), (front - lead, height), (front - lead, height + 1),
                                              (front + 0.01, height + 1), align=None), amount=half, both=True)
