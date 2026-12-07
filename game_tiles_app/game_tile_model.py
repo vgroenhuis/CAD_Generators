@@ -81,7 +81,7 @@ class TileParams:
     mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
     mask_rows: int = 4  # mask holder only: and rows up
     mask_bar: float = 0.7  # mask holder only: the bars between the holes
-    mask_clearance: float = 0.5  # mask holder only: play between the mask and the rim, so it slides in and out
+    mask_clearance: float = 0.2  # mask holder only: play between the mask and the rim, so it slides in and out
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
 
 
@@ -2899,7 +2899,7 @@ def main() -> None:
     ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
     ap.add_argument("--mask-columns", type=int, default=5, help="mask holder: the masks' grid, columns")
     ap.add_argument("--mask-rows", type=int, default=4, help="mask holder: the masks' grid, rows")
-    ap.add_argument("--mask-clearance", type=float, default=0.5, help="mask holder: play between the mask and the rim (mm)")
+    ap.add_argument("--mask-clearance", type=float, default=0.2, help="mask holder: play between the mask and the rim (mm)")
     ap.add_argument("--mask-bar", type=float, default=0.7, help="mask holder: the bars between the holes (mm)")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
