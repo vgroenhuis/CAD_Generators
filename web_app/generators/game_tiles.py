@@ -103,6 +103,9 @@ def _params(
 	cell_rib_width: float = Query(TileParams.cell_rib_width, ge=0, le=100),
 	cover_gap: float = Query(TileParams.cover_gap, ge=0, le=100),
 	keycap_clearance: float = Query(TileParams.keycap_clearance, ge=0, le=100),
+	mask_thickness: float = Query(TileParams.mask_thickness, ge=0, le=100),  # mask holder only
+	mask_columns: int = Query(TileParams.mask_columns, ge=0, le=1000),
+	mask_rows: int = Query(TileParams.mask_rows, ge=0, le=1000),
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -126,13 +129,14 @@ def _params(
 	if tile_type not in ("mirror_holder", "mask_holder"):
 		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
 	if tile_type != "mask_holder":
-		mask_count = DEFAULT.mask_count
+		mask_count, mask_thickness = DEFAULT.mask_count, DEFAULT.mask_thickness
+		mask_columns, mask_rows = DEFAULT.mask_columns, DEFAULT.mask_rows
 	if tile_type != "laser_holder":
 		cell_rib, cell_rib_width, cover_gap = DEFAULT.cell_rib, DEFAULT.cell_rib_width, DEFAULT.cover_gap
 		keycap_clearance = DEFAULT.keycap_clearance
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
-				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance)
+				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance, mask_thickness, mask_columns, mask_rows)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -141,7 +145,8 @@ def _params(
 
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
-LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance")
+LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance",
+				"mask_thickness", "mask_columns", "mask_rows")
 
 
 def _key(p: TileParams) -> tuple:

@@ -6,8 +6,8 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/game-tiles";
 // Input ids = query parameter names.
-const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance"];
-const INTEGER_FIELDS = ["count", "seed", "mask_count"];
+const NUMBER_FIELDS = ["size", "length", "thickness", "inlay_depth", "count", "seed", "wall", "clearance", "mirror_rib", "mirror_handle", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance", "mask_thickness", "mask_columns", "mask_rows"];
+const INTEGER_FIELDS = ["count", "seed", "mask_count", "mask_columns", "mask_rows"];
 // The rough top and the hills: empty means the type's own (sent as -1), shown as the placeholder.
 const SURFACE_FIELDS = ["rough_depth", "rough_size", "hill_height"];
 const typeSelect = document.getElementById("tile_type");
@@ -489,6 +489,7 @@ function updateTypeFields() {
 	document.getElementById("mirror-show-row").hidden = !holder;
 	document.getElementById("mirror-colour-row").hidden = !holder;
 	document.getElementById("mask-row").hidden = typeSelect.value !== "mask_holder";
+	document.getElementById("mask-grid-row").hidden = typeSelect.value !== "mask_holder";
 	document.getElementById("show-mirror-text").textContent = typeSelect.value === "mask_holder" ? "Show the mirror and mask" : "Show the mirror";
 	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;

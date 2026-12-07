@@ -77,6 +77,9 @@ class TileParams:
     cell_rib_width: float = 1.0  # laser holder only: the ribs' width (across the plug)
     cover_gap: float = 0.5  # laser holder only: the cover's gap above the cradle, closed by the screws (clamping the module)
     keycap_clearance: float = 0.3  # laser holder only: the keycap's stem this much smaller than the switch's 7.6 x 5.8 mm opening
+    mask_thickness: float = 1.0  # mask holder only: the masks' thickness (the slot follows it)
+    mask_columns: int = 7  # mask holder only: the masks' grid of holes, columns across
+    mask_rows: int = 6  # mask holder only: and rows up
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1716,9 +1719,10 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # a mirror (the acrylic disc) in a longer cradle (mask_holder), held there by the slot's front
 # wall (the rim), so a beam is reflected where the mask has a hole and blocked elsewhere;
 # printed flat beside the tile.
-MASK = (40.0, 40.0, 1.0)  # mm: width, height, thickness
-MASK_GRID = (5.0, 7, 6, 6.0)  # mm cell, columns, rows, the pattern's bottom above the mask's bottom (above the rim)
-MASK_HOLE = 3.8  # mm, a square hole in a cell (1.2 mm bars between holes keep the plate in one piece)
+MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams.mask_thickness)
+MASK_AREA = (35.0, 6.0, 36.0)  # mm: the hole pattern's width, its bottom and top above the mask's bottom (above the rim)
+MASK_BAR = 1.2  # mm between the holes (keeps the plate in one piece); the grid's columns and rows are settings
+MASK_MAX_GRID = (15, 13)  # columns, rows: holes at least about 1 mm
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
@@ -1733,9 +1737,15 @@ def _cradle_height(tile_type: str) -> float:
     return MASK_CRADLE[2] if tile_type == "mask_holder" else MIRROR_CRADLE[2]
 
 
-def _mask_y() -> float:
+def _mask_y(p: TileParams) -> float:
     """The mask's mid-plane in the cradle's frame (against the mirror's front, at -y)."""
-    return -(MIRROR_THICKNESS / 2 + MASK[2] / 2)
+    return -(MIRROR_THICKNESS / 2 + p.mask_thickness / 2)
+
+
+def _mask_pitch(p: TileParams) -> float:
+    """The grid's cell size: square cells, as large as fit in MASK_AREA."""
+    w, z0, z1 = MASK_AREA
+    return min(w / p.mask_columns, (z1 - z0) / p.mask_rows)
 
 
 def _mirror_cradle_corners(c: Ctx) -> np.ndarray:
@@ -1786,7 +1796,7 @@ def _mirror_holder(c: Ctx) -> Design:
         # The mask's straight slot from the disc's face to the rim, MIRROR_GAP beyond the mask, its
         # floor MASK_LIFT up (below it the disc's front rib still clamps the disc); two crush ribs
         # on the rim press the mask against the disc.
-        front = -(MIRROR_THICKNESS / 2 + MASK[2] + MIRROR_GAP)
+        front = -(MIRROR_THICKNESS / 2 + c.p.mask_thickness + MIRROR_GAP)
         half = MASK[0] / 2 + MIRROR_GAP
         mslot = _box(-half, half, front, -MIRROR_THICKNESS / 2, MASK_LIFT, 100.0)
         if rib > 0:
@@ -1807,25 +1817,28 @@ def _mirror_holder(c: Ctx) -> Design:
         n = c.p.mask_count
         for k in range(n):
             x = (k - (n - 1) / 2) * (MASK[0] + GRID_SPACING)
-            flat = Pos(x, y_row, MASK[2] / 2) * Rot(90, 0, 0) * Pos(0, 0, -MASK[1] / 2)  # front face (-Y) on the bed
-            loose.append(("black", Part((flat * _mask(c.rng)).wrapped)))
+            flat = Pos(x, y_row, c.p.mask_thickness / 2) * Rot(90, 0, 0) * Pos(0, 0, -MASK[1] / 2)  # front face (-Y) on the bed
+            loose.append(("black", Part((flat * _mask(c.p, c.rng)).wrapped)))
     return Design("dark_grey", [Layer("steel", None, solids=[place * Part(holder.wrapped)])] + layers, edge=_axis_dots(c),
                   loose=loose)
 
 
-def _mask(rng) -> Part:
+def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
-    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes (MASK_HOLE) on the
-    MASK_GRID cells above the cradle; at least one hole."""
-    w, h, t = MASK
-    cell, cols, rows, z0 = MASK_GRID
+    Z from 0; mid-plane y = 0): a plate with a random pattern of square holes on a grid of
+    mask_columns x mask_rows cells (MASK_BAR between them), centred in MASK_AREA; at least one hole."""
+    w, h, t = MASK[0], MASK[1], p.mask_thickness
+    cols, rows = p.mask_columns, p.mask_rows
+    cell = _mask_pitch(p)
+    hole = cell - MASK_BAR
+    z_mid = (MASK_AREA[1] + MASK_AREA[2]) / 2
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
     picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() < 0.5] or [(rows // 2, cols // 2)]
     holes = []
     for i, j in picks:
         x = (j - (cols - 1) / 2) * cell
-        z = z0 + (i + 0.5) * cell
-        holes.append(_box(x - MASK_HOLE / 2, x + MASK_HOLE / 2, -t, t, z - MASK_HOLE / 2, z + MASK_HOLE / 2))
+        z = z_mid + (i - (rows - 1) / 2) * cell
+        holes.append(_box(x - hole / 2, x + hole / 2, -t, t, z - hole / 2, z + hole / 2))
     tool = Part(holes[0].fuse(*holes[1:]).wrapped) if len(holes) > 1 else holes[0]
     return Part((plate - tool).wrapped)
 
@@ -2461,8 +2474,9 @@ TILE_TYPES = {
     "mask_holder": TileType("Mask holder (reticle)", "Objects", _mirror_holder,
                             f"slotted cradle along the diagonal that holds a mirror (the {MIRROR_DIAMETER:g} x {MIRROR_THICKNESS:g} mm "
                             f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
-                            f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black {MASK[0]:g} x {MASK[1]:g} x {MASK[2]:g} mm plate with {MASK_HOLE:g} mm square "
-                            f"holes on a {MASK_GRID[0]:g} mm grid, so a beam is reflected only through the holes; facing +X and +Y; example "
+                            f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black "
+                            f"{MASK[0]:g} x {MASK[1]:g} mm plate (1 mm thick by default) with square holes on a grid (7 x 6 cells of "
+                            "5 mm by default), so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
@@ -2587,6 +2601,12 @@ def validate(p: TileParams) -> None:
             raise ValueError("Crush ribs must be between 0 (none: glue the plate) and 0.9 mm.")
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
             raise ValueError("The number of masks must be between 0 and 6.")
+        if p.tile_type == "mask_holder":
+            if not 0.4 <= p.mask_thickness <= 3.0:
+                raise ValueError("The mask thickness must be between 0.4 and 3 mm.")
+            if not (1 <= p.mask_columns <= MASK_MAX_GRID[0] and 1 <= p.mask_rows <= MASK_MAX_GRID[1]):
+                raise ValueError(f"The mask grid must be 1 to {MASK_MAX_GRID[0]} columns and 1 to {MASK_MAX_GRID[1]} rows "
+                                 "(smaller holes would not print).")
         if p.mirror_colour not in PALETTE:
             raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
         low = _cradle_height(p.tile_type) + 3
@@ -2808,7 +2828,7 @@ def mirror_discs(p: TileParams) -> Compound:
     children = [discs]
     if p.tile_type == "mask_holder" and p.mask_count:  # each tile's first mask (its pattern as printed) in front
         for i, (x, y) in enumerate(_layout(p)):
-            body = Part((Pos(x, y, 0) * place * Pos(0, _mask_y(), MASK_LIFT) * _mask(Ctx(p, p.seed * 1000 + i).rng)).wrapped)
+            body = Part((Pos(x, y, 0) * place * Pos(0, _mask_y(p), MASK_LIFT) * _mask(p, Ctx(p, p.seed * 1000 + i).rng)).wrapped)
             body.label, body.color = "mask", Color(*PALETTE["black"])
             children.append(body)
     return Compound(children=children, label="mirror")
@@ -2855,6 +2875,9 @@ def main() -> None:
     ap.add_argument("--mirror-colour", default="blue", help="mirror holder: colour of the handle's top 10 mm")
     ap.add_argument("--mirror-handle", type=float, default=40.0, help="mirror holder: the handle's top above the tile (mm; 0: none)")
     ap.add_argument("--mask-count", type=int, default=3, help="mask holder: example masks printed beside the tile")
+    ap.add_argument("--mask-thickness", type=float, default=1.0, help="mask holder: the masks' thickness (mm)")
+    ap.add_argument("--mask-columns", type=int, default=7, help="mask holder: the masks' grid, columns")
+    ap.add_argument("--mask-rows", type=int, default=6, help="mask holder: the masks' grid, rows")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
@@ -2864,7 +2887,8 @@ def main() -> None:
     p = TileParams(a.type, a.shape, a.size, a.length, a.thickness, a.inlay_depth, a.count, a.seed, a.wall, a.clearance, a.base_colour,
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
                    mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
-                   keycap_clearance=a.keycap_clearance)
+                   keycap_clearance=a.keycap_clearance, mask_thickness=a.mask_thickness, mask_columns=a.mask_columns,
+                   mask_rows=a.mask_rows)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")
