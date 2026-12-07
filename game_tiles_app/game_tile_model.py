@@ -1928,6 +1928,7 @@ LASER_RIB = (0.7, 0.4)  # mm: the cradle's rib in that groove, thick, deep (the 
 LASER_CIRCUIT = (7.0, 7.2)  # mm: the control circuit's length behind the module, room for it (diameter)
 LASER_COVER_TOP = 4.6  # mm, the cover's top above the beam axis (its gap to the cradle: TileParams.cover_gap)
 LASER_SCREW = (2.2, 1.9, 9.0)  # mm: M2 clearance hole in the cover, pilot hole in the cradle (self-tapping), its depth
+LASER_COUNTERBORE = (4.0, 2.0)  # mm: the counterbores for the screws' heads in the cover's top, diameter, depth
 LASER_WIRES = (10.0, 11.0)  # mm: the wire tunnel under the laser, wide, high (from the cavity's floor)
 LASER_FUNNEL = (7.0, 6.0)  # mm: the funnels to the cell's contact holes, mouth (diagonal), length
 COIN_CELL = (20.0, 3.2)  # mm, CR2032: diameter, thickness
@@ -2021,12 +2022,12 @@ def _laser_housing(c: Ctx) -> Part:
     cx = cav_x0 + MX_BELOW / 2
     body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_BELOW / 2, MX_BELOW / 2, plate_bottom - bridge - 0.01, plate_bottom)
     body = body - _box(cx - MX_CUTOUT / 2, cx + MX_CUTOUT / 2, -MX_CUTOUT / 2, MX_CUTOUT / 2, plate_bottom - 0.1, top_rear + 0.1)
-    # A block on the cavity's floor in front of the cell's wall, with a funnel to each contact hole
+    # A block on the cavity's floor in front of the cell's wall, wall to wall, with a funnel to each contact hole
     # (diamond-shaped, 45 degree faces, so they print without support), in line with the wire
     # tunnel under the laser: a wire pushed in from the front finds its hole.
     mouth, funnel_len = LASER_FUNNEL
     zc = floor + COIN_CELL[0] / 2
-    body = body + _box(cav_x0 - 0.01, cav_x0 + funnel_len, -mouth / 2 - 1.0, mouth / 2 + 1.0, floor - 0.01, zc + mouth / 2 + 1.0)
+    body = body + _box(cav_x0 - 0.01, cav_x0 + funnel_len, -MX_BELOW / 2 - 0.01, MX_BELOW / 2 + 0.01, floor - 0.01, zc + mouth / 2 + 1.0)
 
     def funnel(z: float, small: float) -> Part:
         ends = [Pos(x, 0, z) * (Plane.YZ * Rot(0, 0, 45) * Rectangle(d / math.sqrt(2), d / math.sqrt(2)))
@@ -2050,13 +2051,26 @@ def _laser_housing(c: Ctx) -> Part:
 def _laser_cover(gap: float) -> Part:
     """The cover over the cradle, in place (tile coordinates, z = 0 on the tile's top): the
     upper half of the module's bore, `gap` above the cradle so the screws clamp the module,
-    with the four M2 clearance holes."""
+    with the four M2 clearance holes, counterbored from the top (LASER_COUNTERBORE). The cover
+    prints top down, so each counterbore's floor is printed over it as on the switch's plate:
+    one layer of two bridges (along Y, a hole's width apart), then one of two along X on them,
+    leaving a square the size of the hole."""
     zb = BEAM_HEIGHT
     top = LASER_COVER_TOP
     x_split, half_front = LASER_FRONT
     cover = _box(x_split, LASER_HOUSING, -half_front, half_front, zb + gap, zb + top)
     cover = cover - _laser_bore(LASER_DIAMETER / 2)
-    cover = cover - [Pos(x, y, zb + top / 2) * Cylinder(LASER_SCREW[0] / 2, top + 1) for x, y in _laser_screws()]
+    d_hole = LASER_SCREW[0]
+    d_bore, depth = LASER_COUNTERBORE
+    bridge = 0.2  # one layer
+    z_floor = zb + top - depth
+    for x, y in _laser_screws():
+        bore = Pos(x, y, z_floor) * Cylinder(d_bore / 2, depth + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        slot = (_box(x - d_hole / 2, x + d_hole / 2, y - d_bore / 2, y + d_bore / 2, z_floor - bridge, z_floor + 0.01)
+                & Pos(x, y, z_floor - 1) * Cylinder(d_bore / 2, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+        square = _box(x - d_hole / 2, x + d_hole / 2, y - d_hole / 2, y + d_hole / 2, z_floor - 2 * bridge, z_floor - bridge + 0.01)
+        hole = Pos(x, y, zb + top / 2) * Cylinder(d_hole / 2, top + 1)
+        cover = cover - [bore, slot, square, hole]
     return Part(cover.wrapped)
 
 
@@ -2504,7 +2518,7 @@ TILE_TYPES = {
                        "upright steel mirror standing along the diagonal"),
     "laser_holder": TileType("Laser holder (real laser)", "Objects", _laser_holder,
                              f"housing for a real \u00d8{LASER_DIAMETER:g} x {LASER_LENGTH:g} mm laser module (in a cradle with a rib in its "
-                             f"groove, clamped by a cover with four M2 x 8-10 mm screws, two on either side; the cover, a red keycap and a plug that keeps the cell in are printed beside the tile), a tunnel under "
+                             f"groove, clamped by a cover with four M2 x 6-10 mm screws (socket heads sunk in 4 mm counterbores), two on either side; the cover, a red keycap and a plug that keeps the cell in are printed beside the tile), a tunnel under "
                              f"the laser to feed the wires to the cell, a CR2032 cell in a slot and a Cherry MX switch on top "
                              f"({MX_CUTOUT:g} mm cutout; its plate is modelled {MX_PLATE_MODEL:g} mm thick at the sides and {MX_PLATE_MODEL + 0.2:g} mm at the front and back, as the bridges sag and print thicker); the beam "
                              f"leaves along +X on the centre line, {BEAM_HEIGHT:g} mm above the tile's top, like a mirror holder's "
