@@ -107,13 +107,18 @@
 				<div><label for="mask_count">Masks</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="mask_count" title="Example masks printed flat beside the tile, black plates each with a random pattern of holes; the mask stands in front of the mirror, which reflects a beam only through the holes. The Variation number gives other patterns. 0 to 6."></div>
 				<div><label for="mask_thickness">Mask thickness (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="mask_thickness" title="The masks' thickness; the slot in front of the mirror follows it. 0.01 to 3 mm."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="mask_thickness" title="The masks' thickness; the slot in front of the mirror follows it. 0.1 to 3 mm."></div>
 			</div>
 			<div class="row" id="mask-grid-row" hidden>
 				<div><label for="mask_columns">Grid columns</label>
-				<input type="text" inputmode="numeric" autocomplete="off" id="mask_columns" title="Columns of holes across the mask (1 to 15). The square cells are as large as fit (7 mm for the default 5 x 4), with 1.2 mm bars between the holes."></div>
+				<input type="text" inputmode="numeric" autocomplete="off" id="mask_columns" title="Columns of holes across the mask (1 to 15). The square cells are as large as fit (7 mm for the default 5 x 4), with the bars (Bar width) between the holes."></div>
 				<div><label for="mask_rows">Grid rows</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="mask_rows" title="Rows of holes up the mask (1 to 13), above the holder's rim."></div>
+			</div>
+			<div class="row" id="mask-bar-row" hidden>
+				<div><label for="mask_bar">Bar width (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="mask_bar" title="The bars between the holes (at least 0.1 mm, leaving holes of at least 0.2 mm). Thinner bars: larger holes."></div>
+				<div></div>
 			</div>
 			<div class="row" id="mirror-colour-row" hidden>
 				<div><label for="mirror_colour">Handle top colour</label>

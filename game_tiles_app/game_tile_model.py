@@ -80,6 +80,7 @@ class TileParams:
     mask_thickness: float = 0.5  # mask holder only: the masks' thickness (the slot follows it)
     mask_columns: int = 5  # mask holder only: the masks' grid of holes, columns across
     mask_rows: int = 4  # mask holder only: and rows up
+    mask_bar: float = 0.7  # mask holder only: the bars between the holes
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1721,8 +1722,7 @@ MIRROR_HANDLE = (8.0, 12.0, 1.5)  # mm: width (along the cradle), thickness (out
 # printed flat beside the tile.
 MASK = (40.0, 40.0)  # mm: width, height (the thickness is a setting, TileParams.mask_thickness)
 MASK_AREA = (35.0, 6.0, 36.0)  # mm: the hole pattern's width, its bottom and top above the mask's bottom (above the rim)
-MASK_BAR = 1.2  # mm between the holes (keeps the plate in one piece); the grid's columns and rows are settings
-MASK_MAX_GRID = (15, 13)  # columns, rows: holes at least about 1 mm
+MASK_MAX_GRID = (15, 13)  # columns, rows at most
 MASK_CRADLE = (45.0, 2.0, 10.0)  # mm: the mask holder's cradle length, its ends' 45 degree slope, its height above the tile
 MASK_LIFT = 5.0  # mm, the mask's bottom above the tile's top: below it the disc's slot is whole, so the disc is clamped also without a mask
 
@@ -1826,11 +1826,11 @@ def _mirror_holder(c: Ctx) -> Design:
 def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
     Z from 0; mid-plane y = 0): a plate with a random pattern of square holes on a grid of
-    mask_columns x mask_rows cells (MASK_BAR between them), centred in MASK_AREA; at least one hole."""
+    mask_columns x mask_rows cells (mask_bar between them), centred in MASK_AREA; at least one hole."""
     w, h, t = MASK[0], MASK[1], p.mask_thickness
     cols, rows = p.mask_columns, p.mask_rows
     cell = _mask_pitch(p)
-    hole = cell - MASK_BAR
+    hole = cell - p.mask_bar
     z_mid = (MASK_AREA[1] + MASK_AREA[2]) / 2
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
     picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() < 0.5] or [(rows // 2, cols // 2)]
@@ -2476,7 +2476,7 @@ TILE_TYPES = {
                             f"acrylic disc) with a mask against its face, like the reticle of an EUV machine, held there by "
                             f"the slot's rim, its bottom {MASK_LIFT:g} mm up so the disc is clamped also without a mask: a black "
                             f"{MASK[0]:g} x {MASK[1]:g} mm plate (0.5 mm thick by default) with square holes on a grid (5 x 4 cells of "
-                            "7 mm by default), so a beam is reflected only through the holes; facing +X and +Y; example "
+                            "7 mm, 0.7 mm bars, by default), so a beam is reflected only through the holes; facing +X and +Y; example "
                             "masks with random patterns are printed beside the tile; handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
@@ -2602,11 +2602,14 @@ def validate(p: TileParams) -> None:
         if p.tile_type == "mask_holder" and not 0 <= p.mask_count <= 6:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.tile_type == "mask_holder":
-            if not 0.01 <= p.mask_thickness <= 3.0:
-                raise ValueError("The mask thickness must be between 0.01 and 3 mm.")
+            if not 0.1 <= p.mask_thickness <= 3.0:
+                raise ValueError("The mask thickness must be between 0.1 and 3 mm.")
             if not (1 <= p.mask_columns <= MASK_MAX_GRID[0] and 1 <= p.mask_rows <= MASK_MAX_GRID[1]):
-                raise ValueError(f"The mask grid must be 1 to {MASK_MAX_GRID[0]} columns and 1 to {MASK_MAX_GRID[1]} rows "
-                                 "(smaller holes would not print).")
+                raise ValueError(f"The mask grid must be 1 to {MASK_MAX_GRID[0]} columns and 1 to {MASK_MAX_GRID[1]} rows.")
+            hole = _mask_pitch(p) - p.mask_bar
+            if p.mask_bar < 0.1 or hole < 0.2:
+                raise ValueError(f"The bars must be at least 0.1 mm and leave holes of at least 0.2 mm "
+                                 f"(the cells are {_mask_pitch(p):.2f} mm with this grid).")
         if p.mirror_colour not in PALETTE:
             raise ValueError(f"Unknown handle colour '{p.mirror_colour}'; choose one of: {', '.join(PALETTE)}.")
         low = _cradle_height(p.tile_type) + 3
@@ -2878,6 +2881,7 @@ def main() -> None:
     ap.add_argument("--mask-thickness", type=float, default=0.5, help="mask holder: the masks' thickness (mm)")
     ap.add_argument("--mask-columns", type=int, default=5, help="mask holder: the masks' grid, columns")
     ap.add_argument("--mask-rows", type=int, default=4, help="mask holder: the masks' grid, rows")
+    ap.add_argument("--mask-bar", type=float, default=0.7, help="mask holder: the bars between the holes (mm)")
     ap.add_argument("--cell-rib", type=float, default=0.1, help="laser holder: the cell plug's ribs' interference (mm)")
     ap.add_argument("--cell-rib-width", type=float, default=1.0, help="laser holder: the cell plug's ribs' width (mm)")
     ap.add_argument("--cover-gap", type=float, default=0.5, help="laser holder: the cover's gap above the cradle (mm)")
@@ -2888,7 +2892,7 @@ def main() -> None:
                    mirror_rib=a.mirror_rib, mirror_handle=a.mirror_handle, mirror_colour=a.mirror_colour,
                    mask_count=a.mask_count, cell_rib=a.cell_rib, cell_rib_width=a.cell_rib_width, cover_gap=a.cover_gap,
                    keycap_clearance=a.keycap_clearance, mask_thickness=a.mask_thickness, mask_columns=a.mask_columns,
-                   mask_rows=a.mask_rows)
+                   mask_rows=a.mask_rows, mask_bar=a.mask_bar)
     export_step(build_tiles(p), a.out)
     print(describe(p))
     print(f"Wrote {a.out}")
