@@ -11,6 +11,7 @@ const INTEGER_FIELDS = ["columns", "rows"];
 const SIGNED_FIELDS = [];
 const thumbSelect = document.getElementById("thumb_cut");
 const lidSelect = document.getElementById("lid");
+const presetSelect = document.getElementById("preset");
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
 const downloadBtn = document.getElementById("download-btn");
@@ -108,9 +109,12 @@ function fitCameraToObject(object) {
 	const size = box.getSize(new THREE.Vector3());
 	const center = box.getCenter(new THREE.Vector3());
 	const maxDim = Math.max(size.x, size.y, size.z) || 1;
-	const distance = maxDim * 1.1;
+	// Far enough for the whole model (its bounding sphere) to fit the view, also a box with its lid beside it.
+	const radius = size.length() / 2 || 1;
+	const fov = THREE.MathUtils.degToRad(camera.fov) / 2;
+	const distance = 1.05 * radius / Math.sin(Math.min(fov, Math.atan(Math.tan(fov) * camera.aspect)));
 	controls.target.copy(center);
-	camera.position.set(center.x + distance * 0.3, center.y + distance, center.z + distance);
+	camera.position.copy(center).add(new THREE.Vector3(0.3, 1, 1).normalize().multiplyScalar(distance));
 	camera.near = maxDim / 100;
 	camera.far = maxDim * 100;
 	camera.updateProjectionMatrix();
@@ -199,17 +203,49 @@ for (const id of FIELDS) {
 	document.getElementById(id).addEventListener("keydown", (e) => {
 		if (e.key === "Enter") onGenerate();
 	});
+	document.getElementById(id).addEventListener("input", () => { presetSelect.value = matchingPreset(); });
 }
+
+// Presets: picking one fills the fields; editing a field selects the matching preset, or "Custom".
+const CUSTOM = "custom";
+let presets = {};
+
+function sameValue(id, value) {
+	const el = document.getElementById(id);
+	if (typeof value === "boolean") return el.checked === value;
+	return parseNumber(el.value, true) === value;
+}
+
+function matchingPreset() {
+	for (const [name, values] of Object.entries(presets)) {
+		if (Object.entries(values).every(([id, value]) => !document.getElementById(id) || sameValue(id, value))) return name;
+	}
+	return CUSTOM;
+}
+
+presetSelect.addEventListener("change", () => {
+	if (presetSelect.value === CUSTOM) return;
+	for (const [id, value] of Object.entries(presets[presetSelect.value])) {
+		const el = document.getElementById(id);
+		if (el && el.type === "checkbox") el.checked = Boolean(value);
+		else if (el) el.value = String(value);
+	}
+	updateThumbFields();
+	cameraFitted = false;  // the presets differ a lot in size: fit the view again
+	onGenerate();
+});
 function updateThumbFields() {
 	document.getElementById("thumb-row").hidden = !thumbSelect.checked;
 	document.getElementById("lid-row").hidden = !lidSelect.checked;
 }
 lidSelect.addEventListener("change", () => {
 	updateThumbFields();
+	presetSelect.value = matchingPreset();
 	onGenerate();
 });
 thumbSelect.addEventListener("change", () => {
 	updateThumbFields();
+	presetSelect.value = matchingPreset();
 	onGenerate();
 });
 
@@ -217,6 +253,8 @@ thumbSelect.addEventListener("change", () => {
 loadDefaults(API)
 	.then((defaults) => {
 		const fromUrl = new URLSearchParams(location.search);
+		presets = defaults.presets || {};
+		presetSelect.replaceChildren(...Object.keys(presets).map((name) => new Option(name, name)), new Option("Custom", CUSTOM));
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		thumbSelect.checked = fromUrl.has("thumb_cut") ? fromUrl.get("thumb_cut") === "true" : defaults.thumb_cut;
 		lidSelect.checked = fromUrl.has("lid") ? fromUrl.get("lid") === "true" : defaults.lid;
@@ -224,6 +262,7 @@ loadDefaults(API)
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);
 		}
+		presetSelect.value = matchingPreset();
 		onGenerate();
 	})
 	.catch((exc) => setStatus(exc.message, true));

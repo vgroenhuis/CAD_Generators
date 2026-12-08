@@ -50,6 +50,21 @@ class BinBoxParams:
     lid_clearance: float = 0.2  # mm, between the box and the lid's skirt, all round
 
 
+# Presets for the page: picking one fills in all settings. The first is the default box.
+PRESETS = {
+    "Bins, 3 x 2 (120 x 80 x 40 mm)": BinBoxParams(),
+    "Small parts tray, 5 x 3 (150 x 100 x 25 mm)": BinBoxParams(width=150.0, depth=100.0, height=25.0, columns=5, rows=3,
+                                                                 thumb_cut=False),
+    "Single box with lid (80 x 80 x 50 mm)": BinBoxParams(width=80.0, depth=80.0, height=50.0, columns=1, rows=1,
+                                                           thumb_cut=False, lid=True),
+    # 44 mm bins for pieces 42.6 mm square (a 40 mm cube, a connector and a tile with its holder), 92.8 mm deep.
+    "Game pieces: 8 on 40 mm cubes, with lid": BinBoxParams(width=182.8, depth=92.4, height=94.0, columns=4, rows=2,
+                                                             thumb_cut=False, lid=True),
+    # 41 mm bins, 40.8 mm deep.
+    "AprilTag cubes: 8 of 40 mm, with lid": BinBoxParams(width=170.8, depth=86.4, height=42.0, columns=4, rows=2,
+                                                          thumb_cut=False, lid=True),
+}
+
 LID_GAP = 10.0  # mm between the box and its lid as laid out for printing
 
 
