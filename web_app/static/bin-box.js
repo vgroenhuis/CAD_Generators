@@ -6,10 +6,11 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/bin-box";
-const FIELDS = ["width", "depth", "height", "corner_radius", "wall", "floor", "columns", "rows", "inner_wall", "thumb_width", "thumb_depth"];
+const FIELDS = ["width", "depth", "height", "corner_radius", "wall", "floor", "columns", "rows", "inner_wall", "thumb_width", "thumb_depth", "lid_height", "lid_clearance"];
 const INTEGER_FIELDS = ["columns", "rows"];
 const SIGNED_FIELDS = [];
 const thumbSelect = document.getElementById("thumb_cut");
+const lidSelect = document.getElementById("lid");
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
 const downloadBtn = document.getElementById("download-btn");
@@ -87,7 +88,7 @@ function parseNumber(text, signed) {
 }
 
 function readParams() {
-	const params = { thumb_cut: thumbSelect.checked };
+	const params = { thumb_cut: thumbSelect.checked, lid: lidSelect.checked };
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
 		const label = document.querySelector(`label[for="${id}"]`).textContent;
@@ -201,7 +202,12 @@ for (const id of FIELDS) {
 }
 function updateThumbFields() {
 	document.getElementById("thumb-row").hidden = !thumbSelect.checked;
+	document.getElementById("lid-row").hidden = !lidSelect.checked;
 }
+lidSelect.addEventListener("change", () => {
+	updateThumbFields();
+	onGenerate();
+});
 thumbSelect.addEventListener("change", () => {
 	updateThumbFields();
 	onGenerate();
@@ -213,6 +219,7 @@ loadDefaults(API)
 		const fromUrl = new URLSearchParams(location.search);
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		thumbSelect.checked = fromUrl.has("thumb_cut") ? fromUrl.get("thumb_cut") === "true" : defaults.thumb_cut;
+		lidSelect.checked = fromUrl.has("lid") ? fromUrl.get("lid") === "true" : defaults.lid;
 		updateThumbFields();
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);

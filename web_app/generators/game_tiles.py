@@ -75,7 +75,7 @@ disk.register("game_tiles_colours", disk.scope(cache.name) or ())  # the same co
 DEFAULT = TileParams()
 FILES = {
 	"glb": lambda part: glb_bytes(part, linear_deflection=0.02, angular_deflection=0.2),
-	"3mf": lambda part: threemf_bytes(part, "game_tile", tolerance=0.01),
+	"3mf": lambda part: threemf_bytes(part, "game_tile", tolerance=0.01, absolute=True),
 	"step": step_bytes,
 }
 
@@ -168,7 +168,7 @@ def _makers(p: TileParams, bambu: BambuPrinter | None = None) -> dict:
 	hilly = hilliness(p)
 
 	def meshes(model, tolerance):
-		out = meshes_of(model, tolerance, 0.2)
+		out = meshes_of(model, tolerance, 0.2, absolute=True)  # in mm: round parts (a wafer, a mirror's slot) come out smooth
 		if hilly is not None:  # gentle hills first, then the rough surface on top of them
 			pts = outline_points(p)
 			fade = min(8.0, 0.25 * min(float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1]))))
@@ -193,7 +193,7 @@ def _makers(p: TileParams, bambu: BambuPrinter | None = None) -> dict:
 		return render_png(out)
 
 	if rough is None and hilly is None:
-		return {**FILES, "png": png, "3mf": lambda part: threemf_bytes(part, "game_tile", tolerance=0.01, bambu=bambu)}
+		return {**FILES, "png": png, "3mf": lambda part: threemf_bytes(part, "game_tile", tolerance=0.01, bambu=bambu, absolute=True)}
 	return {
 		"png": png,
 		"glb": lambda model: meshes_to_glb(meshes(model, 0.02)),

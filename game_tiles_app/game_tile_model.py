@@ -35,6 +35,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Callable
 
+from cad_common.mesh_export import tessellate
 from cad_common.text import printable_text
 
 import numpy as np
@@ -2770,7 +2771,7 @@ def _meshable(shape) -> bool:
     sides of awkward shapes can give tiny faces that cannot)."""
     try:
         for tol, ang in ((0.01, 0.2), (0.02, 0.2)):  # the 3MF file's and the preview's
-            shape.tessellate(tol, ang)  # the whole shape at once, as the exporters do
+            tessellate(shape, tol, ang)  # the whole shape at once, as the exporters do
         return True
     except Exception:
         return False

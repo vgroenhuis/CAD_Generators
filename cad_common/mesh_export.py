@@ -68,8 +68,21 @@ def parts_of(shape, default_name: str = "part") -> list[MeshPart]:
     return parts
 
 
-def _mesh(shape, tolerance: float, angular_tolerance: float) -> tuple[np.ndarray, np.ndarray]:
-    verts, tris = shape.tessellate(tolerance, angular_tolerance)
+def tessellate(shape, tolerance: float, angular_tolerance: float):
+    """shape.tessellate with `tolerance` in millimetres: build123d meshes with a tolerance
+    relative to each edge's size (a 40 mm circle gets 64 facets at 0.01, visibly faceted), so
+    mesh it here first, absolutely, replacing any triangulation it has. Finer and larger: a
+    knurled handle's file grows eightfold, so the exporters only do this when asked (`absolute`)."""
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRepTools import BRepTools
+
+    BRepTools.Clean_s(shape.wrapped)
+    BRepMesh_IncrementalMesh(shape.wrapped, tolerance, False, angular_tolerance, True)
+    return shape.tessellate(tolerance, angular_tolerance)
+
+
+def _mesh(shape, tolerance: float, angular_tolerance: float, absolute: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    verts, tris = tessellate(shape, tolerance, angular_tolerance) if absolute else shape.tessellate(tolerance, angular_tolerance)
     v = np.array([(p.X, p.Y, p.Z) for p in verts], dtype=np.float64).reshape(-1, 3)
     t = np.array(tris, dtype=np.int64).reshape(-1, 3)
     if not len(v):
@@ -94,7 +107,7 @@ def _hex(rgb) -> str:
 
 
 def to_3mf(objects: list[MeshObject], tolerance: float = 0.01, angular_tolerance: float = 0.2,
-           bambu: BambuPrinter | None = None) -> bytes:
+           bambu: BambuPrinter | None = None, absolute: bool = False) -> bytes:
     """Write the objects (millimetres, positions as modelled) to 3MF and return the bytes.
 
     `tolerance` is the largest distance (mm) between the mesh and the exact surface; it
@@ -104,7 +117,7 @@ def to_3mf(objects: list[MeshObject], tolerance: float = 0.01, angular_tolerance
     for obj in objects:
         parts = []
         for part in obj.parts:
-            v, t = _mesh(part.shape, tolerance, angular_tolerance)
+            v, t = _mesh(part.shape, tolerance, angular_tolerance, absolute)
             if len(t):
                 parts.append(Mesh(part.name, part.color, v, t, part.filament))
         if parts:
@@ -171,9 +184,9 @@ def write_3mf(objects: list[tuple[str, list["Mesh"]]], bambu: BambuPrinter | Non
     return buf.getvalue()
 
 
-def shape_to_3mf(shape, name: str, tolerance: float = 0.01, bambu: BambuPrinter | None = None) -> bytes:
+def shape_to_3mf(shape, name: str, tolerance: float = 0.01, bambu: BambuPrinter | None = None, absolute: bool = False) -> bytes:
     """One object made of the assembly's coloured bodies (see parts_of); see write_3mf for `bambu`."""
-    return to_3mf([MeshObject(name, parts_of(shape, name))], tolerance, bambu=bambu)
+    return to_3mf([MeshObject(name, parts_of(shape, name))], tolerance, bambu=bambu, absolute=absolute)
 
 
 # --- Ready-made meshes (e.g. made rough with cad_common.mesh_fuzz) ---
@@ -187,11 +200,11 @@ class Mesh:
     filament: str | None = None  # "#RRGGBB" of the filament to print it with; default: the colour
 
 
-def meshes_of(shape, tolerance: float = 0.01, angular_tolerance: float = 0.2) -> list[Mesh]:
+def meshes_of(shape, tolerance: float = 0.01, angular_tolerance: float = 0.2, absolute: bool = False) -> list[Mesh]:
     """The coloured bodies of an assembly (see parts_of) as closed triangle meshes."""
     out = []
     for part in parts_of(shape):
-        v, t = _mesh(part.shape, tolerance, angular_tolerance)
+        v, t = _mesh(part.shape, tolerance, angular_tolerance, absolute)
         if len(t):
             out.append(Mesh(part.name, part.color, v, t, part.filament))
     return out

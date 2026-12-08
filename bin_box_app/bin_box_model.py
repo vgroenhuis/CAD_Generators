@@ -13,6 +13,10 @@
         even number of columns, the middle one) are cut down to the notch's height for half the
         notch's width behind the front wall and rise back to the top at 45 degrees (a chamfer).
 
+    Optionally with a lid (lid): a cap that slips over the box's top, its top `floor` thick and
+    its skirt `wall` thick, `lid_height` high outside, `lid_clearance` wider than the box all
+    round; printed beside the box, top down. The closed box is `floor` higher than the box.
+
     Can also be run standalone:  python bin_box_app/bin_box_model.py --columns 4 --rows 3 --out bins.step
 """
 
@@ -41,6 +45,12 @@ class BinBoxParams:
     thumb_cut: bool = True  # one, centred in the front wall
     thumb_width: float = 20.0  # mm
     thumb_depth: float = 15.0  # mm, from the top
+    lid: bool = False  # a cap that slips over the top, printed beside the box
+    lid_height: float = 12.0  # mm, the lid outside, its top included
+    lid_clearance: float = 0.2  # mm, between the box and the lid's skirt, all round
+
+
+LID_GAP = 10.0  # mm between the box and its lid as laid out for printing
 
 
 def bin_size(p: BinBoxParams) -> tuple[float, float]:
@@ -70,6 +80,12 @@ def validate(p: BinBoxParams) -> None:
                          "use fewer columns or rows (at least 2 mm).")
     if not 0 <= p.corner_radius <= min(p.width, p.depth) / 2 - 0.01:
         raise ValueError("The corner radius must be at least 0 and less than half the box's width and depth.")
+    if p.lid:
+        if not p.floor + 1 <= p.lid_height <= p.height + p.floor:
+            raise ValueError(f"The lid must be between {p.floor + 1:g} mm (1 mm of skirt) and {p.height + p.floor:g} mm high "
+                             "(down to the box's bottom).")
+        if not 0 <= p.lid_clearance <= 5:
+            raise ValueError("The lid's clearance must be between 0 and 5 mm.")
     if p.thumb_cut:
         most = p.width - 2 * max(p.corner_radius, p.wall) - 2
         if not 0 < p.thumb_width <= most:
@@ -117,7 +133,29 @@ def build_bin_box(p: BinBoxParams) -> Compound:
             box = box - Pos(xr - half - 0.01, 0, 0) * extrude(profile, amount=2 * half + 0.02)
     part = Part(box.wrapped)
     part.label = "bin_box"
-    return Compound(children=[part], label="bin_box")
+    children = [part]
+    if p.lid:
+        w, d = lid_size(p)  # beside the box's long side, so both fit a print bed sooner
+        at = (0, p.depth / 2 + LID_GAP + d / 2, 0) if p.depth <= p.width else (p.width / 2 + LID_GAP + w / 2, 0, 0)
+        lid = Part((Pos(*at) * _lid(p)).wrapped)
+        lid.label = "lid"
+        children.append(lid)
+    return Compound(children=children, label="bin_box")
+
+
+def lid_size(p: BinBoxParams) -> tuple[float, float]:
+    """The lid's outside width (X) and depth (Y)."""
+    grow = 2 * (p.lid_clearance + p.wall)
+    return p.width + grow, p.depth + grow
+
+
+def _lid(p: BinBoxParams):
+    """The lid as printed: top down on the XY plane, centred on the origin."""
+    w, d = lid_size(p)
+    c = p.lid_clearance
+    r_in = p.corner_radius + c if p.corner_radius > 0.01 else 0.0
+    cap = extrude(_rounded(w, d, r_in + p.wall if r_in > 0 else 0.0), amount=p.lid_height)
+    return cap - Pos(0, 0, p.floor) * extrude(_rounded(p.width + 2 * c, p.depth + 2 * c, r_in), amount=p.lid_height)
 
 
 def _rounded(w: float, h: float, r: float):
@@ -130,8 +168,13 @@ def describe(p: BinBoxParams) -> str:
     bins = f"{n} bin{'s' if n != 1 else ''} ({p.columns} x {p.rows}), each {bw:.1f} x {bd:.1f} x {p.height - p.floor:g} mm inside"
     thumbs = (f"a thumb cut ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the middle of the front wall" if p.thumb_cut
               else "no thumb cut")
+    lid = ""
+    if p.lid:
+        w, d = lid_size(p)
+        lid = (f" A lid that slips over the top, {w:g} x {d:g} x {p.lid_height:g} mm outside ({p.lid_clearance:g} mm clearance), "
+               f"printed top down beside the box; closed, the box is {p.height + p.floor:g} mm high.")
     return (f"Box {p.width:g} x {p.depth:g} x {p.height:g} mm outside, {p.wall:g} mm walls, {p.floor:g} mm floor; "
-            f"{bins}, {p.inner_wall:g} mm inner walls; {thumbs}. Print it as it stands, no supports.")
+            f"{bins}, {p.inner_wall:g} mm inner walls; {thumbs}. Print it as it stands, no supports.{lid}")
 
 
 def main() -> None:

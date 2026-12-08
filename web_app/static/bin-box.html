@@ -98,6 +98,15 @@
 				<input type="text" inputmode="decimal" autocomplete="off" id="thumb_depth" title="From the top down; its bottom is round. At most down to the floor."></div>
 			</div>
 
+			<h3>Lid</h3>
+			<label class="check" title="A cap that slips over the box's top, printed top down beside the box. Its top is as thick as the floor, its skirt as thick as the outer wall."><input type="checkbox" id="lid"> With a lid</label>
+			<div class="row" id="lid-row">
+				<div><label for="lid_height">Lid height (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="lid_height" title="The lid outside, its top included: how far its skirt reaches down over the box."></div>
+				<div><label for="lid_clearance">Lid clearance (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="lid_clearance" title="Play between the box and the lid's skirt, all round. Larger for a looser lid."></div>
+			</div>
+
 			<button id="generate-btn">Generate</button>
 			<button id="download-step-btn" disabled>Download STEP (recommended)</button>
 			<button id="download-btn" disabled>Download 3MF</button>
