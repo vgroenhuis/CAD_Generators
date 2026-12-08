@@ -13,6 +13,9 @@
         even number of columns, the middle one) are cut down to the notch's height for half the
         notch's width behind the front wall and rise back to the top at 45 degrees (a chamfer).
 
+    The inner walls can end below the box's top (inner_wall_drop), so things in the bins are
+    easier to get hold of.
+
     Optionally with a lid (lid): a cap that slips over the box's top, its top `floor` thick and
     its skirt `wall` thick, `lid_height` high outside, `lid_clearance` wider than the box all
     round; printed beside the box, top down. The closed box is `floor` higher than the box.
@@ -48,6 +51,7 @@ class BinBoxParams:
     lid: bool = False  # a cap that slips over the top, printed beside the box
     lid_height: float = 12.0  # mm, the lid outside, its top included
     lid_clearance: float = 0.2  # mm, between the box and the lid's skirt, all round
+    inner_wall_drop: float = 0.0  # mm, the inner walls' top below the box's top (0: as high as the box)
 
 
 # Presets for the page: picking one fills in all settings. The first is the default box.
@@ -59,10 +63,10 @@ PRESETS = {
                                                            thumb_cut=False, lid=True),
     # 44 mm bins for pieces 42.6 mm square (a 40 mm cube, a connector and a tile with its holder), 92.8 mm deep.
     "Game pieces: 8 on 40 mm cubes, with lid": BinBoxParams(width=182.8, depth=92.4, height=94.0, columns=4, rows=2,
-                                                             thumb_cut=False, lid=True),
+                                                             thumb_cut=False, lid=True, inner_wall_drop=45.0),
     # 41 mm bins, 40.8 mm deep.
     "AprilTag cubes: 8 of 40 mm, with lid": BinBoxParams(width=170.8, depth=86.4, height=42.0, columns=4, rows=2,
-                                                          thumb_cut=False, lid=True),
+                                                          thumb_cut=False, lid=True, inner_wall_drop=15.0),
 }
 
 LID_GAP = 10.0  # mm between the box and its lid as laid out for printing
@@ -95,6 +99,8 @@ def validate(p: BinBoxParams) -> None:
                          "use fewer columns or rows (at least 2 mm).")
     if not 0 <= p.corner_radius <= min(p.width, p.depth) / 2 - 0.01:
         raise ValueError("The corner radius must be at least 0 and less than half the box's width and depth.")
+    if not 0 <= p.inner_wall_drop <= p.height - p.floor:
+        raise ValueError(f"The inner walls can be lowered by 0 to {p.height - p.floor:g} mm (down to the floor).")
     if p.lid:
         if not p.floor + 1 <= p.lid_height <= p.height + p.floor:
             raise ValueError(f"The lid must be between {p.floor + 1:g} mm (1 mm of skirt) and {p.height + p.floor:g} mm high "
@@ -121,6 +127,9 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     ys = [y0 + j * (bd + p.inner_wall) for j in range(p.rows)]
     pockets = [Pos(x, y, p.floor) * extrude(_rounded(bw, bd, r), amount=p.height) for x in xs for y in ys]
     box = box - pockets
+    if p.inner_wall_drop > 0:  # the inner walls end lower: the inside is open above them, wall to wall
+        inside = _rounded(p.width - 2 * p.wall, p.depth - 2 * p.wall, r)
+        box = box - Pos(0, 0, p.height - p.inner_wall_drop) * extrude(inside, amount=p.inner_wall_drop + 1)
     if p.thumb_cut:
         # Through the front wall, and back as far as the bins' rounded corners reach, so no
         # corner fill (where an inner wall meets the front wall) is left standing in it.
@@ -183,13 +192,14 @@ def describe(p: BinBoxParams) -> str:
     bins = f"{n} bin{'s' if n != 1 else ''} ({p.columns} x {p.rows}), each {bw:.1f} x {bd:.1f} x {p.height - p.floor:g} mm inside"
     thumbs = (f"a thumb cut ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the middle of the front wall" if p.thumb_cut
               else "no thumb cut")
+    lower = f" ending {p.inner_wall_drop:g} mm below the top" if p.inner_wall_drop > 0 else ""
     lid = ""
     if p.lid:
         w, d = lid_size(p)
         lid = (f" A lid that slips over the top, {w:g} x {d:g} x {p.lid_height:g} mm outside ({p.lid_clearance:g} mm clearance), "
                f"printed top down beside the box; closed, the box is {p.height + p.floor:g} mm high.")
     return (f"Box {p.width:g} x {p.depth:g} x {p.height:g} mm outside, {p.wall:g} mm walls, {p.floor:g} mm floor; "
-            f"{bins}, {p.inner_wall:g} mm inner walls; {thumbs}. Print it as it stands, no supports.{lid}")
+            f"{bins}, {p.inner_wall:g} mm inner walls{lower}; {thumbs}. Print it as it stands, no supports.{lid}")
 
 
 def main() -> None:

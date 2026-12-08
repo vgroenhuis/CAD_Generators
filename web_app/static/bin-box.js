@@ -6,7 +6,7 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/bin-box";
-const FIELDS = ["width", "depth", "height", "corner_radius", "wall", "floor", "columns", "rows", "inner_wall", "thumb_width", "thumb_depth", "lid_height", "lid_clearance"];
+const FIELDS = ["width", "depth", "height", "corner_radius", "wall", "floor", "columns", "rows", "inner_wall", "thumb_width", "thumb_depth", "lid_height", "lid_clearance", "inner_wall_drop"];
 const INTEGER_FIELDS = ["columns", "rows"];
 const SIGNED_FIELDS = [];
 const thumbSelect = document.getElementById("thumb_cut");
