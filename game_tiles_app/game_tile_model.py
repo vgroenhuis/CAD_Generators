@@ -1908,14 +1908,30 @@ def _mask(p: TileParams, rng) -> Part:
     """A mask standing upright as in its slot (local frame: width along X, centred; height along
     Z from 0; mid-plane y = 0): a plate with a random pattern of square holes (each cell solid with chance mask_fill) on a grid of
     mask_columns x mask_rows cells (mask_bar between them), centred across, its centre row
-    (_mask_centre_row) at the disc's centre; at least one hole."""
+    (_mask_centre_row) at the disc's centre, most of that row's neighbouring cells differing (one a hole, one
+    solid), so the reflected dot flashes as the mask slides; at least one hole."""
     w, h, t = MASK[0], MASK[1], p.mask_thickness
     cols, rows = p.mask_columns, p.mask_rows
     cell = _mask_pitch(p)
     hole = cell - p.mask_bar
     zc, i_c = BEAM_HEIGHT - MASK_LIFT, _mask_centre_row(p)
     plate = _box(-w / 2, w / 2, -t / 2, t / 2, 0.0, h)
-    picks = [(i, j) for i in range(rows) for j in range(cols) if rng.random() >= p.mask_fill] or [(rows // 2, cols // 2)]
+    grid = [[rng.random() >= p.mask_fill for _ in range(cols)] for _ in range(rows)]  # True: a hole
+    # The centre row (where the beam hits) changes often along its length, so sliding the mask
+    # makes the dot flash: most of its pairs of neighbouring cells differ. Drawn again until they
+    # do; if the chance of a solid cell hardly allows it, alternating cells.
+    def lively(row: list[bool]) -> bool:
+        return 2 * sum(a != b for a, b in zip(row, row[1:])) > len(row) - 1
+
+    if cols > 1:
+        for _ in range(200):
+            if lively(grid[i_c]):
+                break
+            grid[i_c] = [rng.random() >= p.mask_fill for _ in range(cols)]
+        else:
+            first = rng.random() < 0.5
+            grid[i_c] = [first ^ (j % 2 == 1) for j in range(cols)]
+    picks = [(i, j) for i in range(rows) for j in range(cols) if grid[i][j]] or [(rows // 2, cols // 2)]
     holes = []
     for i, j in picks:
         x = (j - (cols - 1) / 2) * cell
@@ -2728,7 +2744,7 @@ def validate(p: TileParams) -> None:
             raise ValueError("The number of masks must be between 0 and 6.")
         if p.tile_type == "mask_holder":
             if not 0 <= p.mask_fill <= 1:
-                raise ValueError("The chance of a solid cell must be between 0 (all holes) and 1 (all solid; one hole stays).")
+                raise ValueError("The chance of a solid cell must be between 0 (all holes) and 1 (all solid); the centre row always alternates enough.")
             if not 0 <= p.mask_clearance <= 3.0:
                 raise ValueError("The mask clearance must be between 0 and 3 mm.")
             if not 0.1 <= p.mask_thickness <= 3.0:
