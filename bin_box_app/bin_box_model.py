@@ -63,7 +63,7 @@ PRESETS = {
                                                            thumb_cut=False, lid=True),
     # 44 mm bins for pieces 42.6 mm square (a 40 mm cube, a connector and a tile with its holder), 92.8 mm deep.
     "Game pieces: 8 on 40 mm cubes, with lid": BinBoxParams(width=182.8, depth=92.4, height=94.0, columns=4, rows=2,
-                                                             thumb_cut=False, lid=True, inner_wall_drop=45.0),
+                                                             thumb_cut=False, lid=True, inner_wall_drop=72.8),
     # 41 mm bins, 40.8 mm deep.
     "AprilTag cubes: 8 of 40 mm, with lid": BinBoxParams(width=170.8, depth=86.4, height=42.0, columns=4, rows=2,
                                                           thumb_cut=False, lid=True, inner_wall_drop=15.0),
