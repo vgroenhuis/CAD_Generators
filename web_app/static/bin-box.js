@@ -11,6 +11,7 @@ const INTEGER_FIELDS = ["columns", "rows"];
 const SIGNED_FIELDS = [];
 const thumbSelect = document.getElementById("thumb_cut");
 const lidSelect = document.getElementById("lid");
+const lidArtSelect = document.getElementById("lid_art");
 const presetSelect = document.getElementById("preset");
 const summaryEl = document.getElementById("summary");
 const generateBtn = document.getElementById("generate-btn");
@@ -89,7 +90,7 @@ function parseNumber(text, signed) {
 }
 
 function readParams() {
-	const params = { thumb_cut: thumbSelect.checked, lid: lidSelect.checked };
+	const params = { thumb_cut: thumbSelect.checked, lid: lidSelect.checked, lid_art: lidArtSelect.value };
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
 		const label = document.querySelector(`label[for="${id}"]`).textContent;
@@ -160,7 +161,11 @@ async function onGenerate() {
 		currentModel = gltf.scene;
 		currentModel.traverse((child) => {
 			if (child.isMesh) {
-				child.material = new THREE.MeshStandardMaterial({ color: 0x5a8cd2, metalness: 0.1, roughness: 0.5 });
+				// The lid and its artwork keep the file's colours when it has artwork; the rest is blue.
+				let named = false;
+				for (let o = child; o; o = o.parent) if (/^lid/.test(o.name || "")) named = true;
+				const own = named && params.lid && params.lid_art && child.material && child.material.color;
+				child.material = new THREE.MeshStandardMaterial({ color: own ? child.material.color : 0x5a8cd2, metalness: 0.1, roughness: 0.5 });
 			}
 		});
 		scene.add(currentModel);
@@ -213,6 +218,7 @@ let presets = {};
 function sameValue(id, value) {
 	const el = document.getElementById(id);
 	if (typeof value === "boolean") return el.checked === value;
+	if (typeof value === "string") return el.value === value;
 	return parseNumber(el.value, true) === value;
 }
 
@@ -238,6 +244,10 @@ function updateThumbFields() {
 	document.getElementById("thumb-row").hidden = !thumbSelect.checked;
 	document.getElementById("lid-row").hidden = !lidSelect.checked;
 }
+lidArtSelect.addEventListener("change", () => {
+	presetSelect.value = matchingPreset();
+	onGenerate();
+});
 lidSelect.addEventListener("change", () => {
 	updateThumbFields();
 	presetSelect.value = matchingPreset();
@@ -258,6 +268,8 @@ loadDefaults(API)
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		thumbSelect.checked = fromUrl.has("thumb_cut") ? fromUrl.get("thumb_cut") === "true" : defaults.thumb_cut;
 		lidSelect.checked = fromUrl.has("lid") ? fromUrl.get("lid") === "true" : defaults.lid;
+		lidArtSelect.replaceChildren(...Object.entries(defaults.lid_arts || { "": "None" }).map(([value, name]) => new Option(name, value)));
+		lidArtSelect.value = fromUrl.has("lid_art") ? fromUrl.get("lid_art") : defaults.lid_art;
 		updateThumbFields();
 		for (const id of FIELDS) {
 			if (fromUrl.has(id) && Number.isFinite(parseNumber(fromUrl.get(id), true))) document.getElementById(id).value = fromUrl.get(id);

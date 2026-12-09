@@ -104,11 +104,13 @@
 
 			<h3>Lid</h3>
 			<label class="check" title="A cap that slips over the box's top, printed top down beside the box. Its top is as thick as the floor, its skirt as thick as the outer wall."><input type="checkbox" id="lid"> With a lid</label>
-			<div class="row" id="lid-row">
+			<div class="row" id="lid-row" style="flex-wrap: wrap">
 				<div><label for="lid_height">Lid height (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="lid_height" title="The lid outside, its top included: how far its skirt reaches down over the box."></div>
 				<div><label for="lid_clearance">Lid clearance (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="lid_clearance" title="Play between the box and the lid's skirt, all round. Larger for a looser lid."></div>
+				<div style="flex-basis: 100%"><label for="lid_art">Artwork on the lid</label>
+				<select id="lid_art" title="Cartoon artwork inlaid flush in the lid's top in a few colours (a body per colour, for multicolour printing; the lid is white). Scaled to the lid; it needs a lid of at least about 114 x 61 mm."></select></div>
 			</div>
 
 			<button id="generate-btn">Generate</button>

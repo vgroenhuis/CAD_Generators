@@ -19,6 +19,8 @@
     Optionally with a lid (lid): a cap that slips over the box's top, its top `floor` thick and
     its skirt `wall` thick, `lid_height` high outside, `lid_clearance` wider than the box all
     round; printed beside the box, top down. The closed box is `floor` higher than the box.
+    Optionally with cartoon artwork inlaid in the lid's top in a few colours (lid_art, see
+    lid_art.py); the lid is then white.
 
     Can also be run standalone:  python bin_box_app/bin_box_model.py --columns 4 --rows 3 --out bins.step
 """
@@ -29,6 +31,7 @@ import argparse
 import math
 from dataclasses import dataclass
 
+from bin_box_app.lid_art import ART_DEPTH, ART_FRAME, ART_MARGIN, ARTS, COLOURS, LID_COLOUR, MIN_SCALE, art_scale, lid_art
 from build123d import Compound, Part, Plane, Polygon, Pos, RectangleRounded, Rectangle, export_step, extrude
 
 BIN_CORNER = 1.0  # mm, the bins' inside corner radius (at least; more where the box's corner is rounder)
@@ -52,6 +55,7 @@ class BinBoxParams:
     lid_height: float = 12.0  # mm, the lid outside, its top included
     lid_clearance: float = 0.2  # mm, between the box and the lid's skirt, all round
     inner_wall_drop: float = 0.0  # mm, the inner walls' top below the box's top (0: as high as the box)
+    lid_art: str = ""  # cartoon artwork inlaid in the lid's top (lid_art.ARTS), "" for none
 
 
 # Presets for the page: picking one fills in all settings. The first is the default box.
@@ -63,7 +67,8 @@ PRESETS = {
                                                            thumb_cut=False, lid=True),
     # 44 mm bins for pieces 42.6 mm square (a 40 mm cube, a connector and a tile with its holder), 92.8 mm deep.
     "Game pieces: 8 on 40 mm cubes, with lid": BinBoxParams(width=182.8, depth=92.4, height=94.0, columns=4, rows=2,
-                                                             thumb_cut=False, lid=True, inner_wall_drop=72.8),
+                                                             thumb_cut=False, lid=True, inner_wall_drop=72.8,
+                                                             lid_art="euv"),
     # 41 mm bins, 40.8 mm deep.
     "AprilTag cubes: 8 of 40 mm, with lid": BinBoxParams(width=170.8, depth=86.4, height=42.0, columns=4, rows=2,
                                                           thumb_cut=False, lid=True, inner_wall_drop=15.0),
@@ -107,6 +112,19 @@ def validate(p: BinBoxParams) -> None:
                              "(down to the box's bottom).")
         if not 0 <= p.lid_clearance <= 5:
             raise ValueError("The lid's clearance must be between 0 and 5 mm.")
+    if p.lid_art:
+        if p.lid_art not in ARTS:
+            raise ValueError(f"Unknown lid artwork {p.lid_art!r}: one of {', '.join(a for a in ARTS if a)}.")
+        if not p.lid:
+            raise ValueError("Artwork needs a lid.")
+        if p.floor < ART_DEPTH + 0.4:
+            raise ValueError(f"Artwork on the lid needs a floor (the lid's top) of at least {ART_DEPTH + 0.4:g} mm "
+                             f"(it is inlaid {ART_DEPTH:g} mm deep).")
+        w, d = lid_size(p)
+        if art_scale(w, d) < MIN_SCALE:
+            small = (ART_FRAME[0] * MIN_SCALE + 2 * ART_MARGIN, ART_FRAME[1] * MIN_SCALE + 2 * ART_MARGIN)
+            raise ValueError(f"The lid is too small for the artwork: at least {small[0]:g} x {small[1]:g} mm "
+                             f"(it is {w:g} x {d:g} mm).")
     if p.thumb_cut:
         most = p.width - 2 * max(p.corner_radius, p.wall) - 2
         if not 0 < p.thumb_width <= most:
@@ -161,9 +179,19 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     if p.lid:
         w, d = lid_size(p)  # beside the box's long side, so both fit a print bed sooner
         at = (0, p.depth / 2 + LID_GAP + d / 2, 0) if p.depth <= p.width else (p.width / 2 + LID_GAP + w / 2, 0, 0)
-        lid = Part((Pos(*at) * _lid(p)).wrapped)
+        cap = _lid(p)
+        art = lid_art(p.lid_art, w, d)
+        if art:
+            cap = cap - list(art.values())
+        lid = Part((Pos(*at) * cap).wrapped)
         lid.label = "lid"
+        if art:
+            lid.color = LID_COLOUR
         children.append(lid)
+        for colour, solid in art.items():
+            body = Part((Pos(*at) * solid).wrapped)
+            body.label, body.color = f"lid_art_{colour}", COLOURS[colour]
+            children.append(body)
     return Compound(children=children, label="bin_box")
 
 
@@ -182,6 +210,10 @@ def _lid(p: BinBoxParams):
     return cap - Pos(0, 0, p.floor) * extrude(_rounded(p.width + 2 * c, p.depth + 2 * c, r_in), amount=p.lid_height)
 
 
+def lid_art_colours(p: BinBoxParams) -> list[str]:
+    return ["black", "purple", "red", "blue"] if p.lid_art == "euv" else []
+
+
 def _rounded(w: float, h: float, r: float):
     return RectangleRounded(w, h, r) if r > 0.01 else Rectangle(w, h)
 
@@ -198,6 +230,10 @@ def describe(p: BinBoxParams) -> str:
         w, d = lid_size(p)
         lid = (f" A lid that slips over the top, {w:g} x {d:g} x {p.lid_height:g} mm outside ({p.lid_clearance:g} mm clearance), "
                f"printed top down beside the box; closed, the box is {p.height + p.floor:g} mm high.")
+        if p.lid_art:
+            lid += (f" Artwork ({ARTS[p.lid_art]}) inlaid {ART_DEPTH:g} mm deep in the lid's top, in "
+                    f"{len(lid_art_colours(p))} colours besides the lid's white: "
+                    f"{', '.join(lid_art_colours(p))}.")
     return (f"Box {p.width:g} x {p.depth:g} x {p.height:g} mm outside, {p.wall:g} mm walls, {p.floor:g} mm floor; "
             f"{bins}, {p.inner_wall:g} mm inner walls{lower}; {thumbs}. Print it as it stands, no supports.{lid}")
 
