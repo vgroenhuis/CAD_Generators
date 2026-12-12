@@ -1734,9 +1734,9 @@ WAFER_NOTCH = 1.0  # mm, the depth of the 90 degree V notch at the wafer's top
 
 # Sets: several types in one print (build_tiles lays them out), with their own handle colours.
 SET_TYPES = ("laser_set",)
-LASER_SET_MIRRORS = (("blue", "blue"), ("red", "red"), ("green", "green"), ("blue", "red"), ("red", "green"))  # the five mirrors' handle tops (upper, lower band)
+LASER_SET_MIRRORS = (("blue", "blue"), ("red", "red"), ("green", "green"), ("orange", "orange"), ("yellow", "yellow"))  # the five mirrors' handle tops (upper, lower band)
 LASER_SET_MASK = ("black", "black")
-LASER_SET_WAFER = ("white", "white")
+LASER_SET_WAFER = ("dark_grey", "dark_grey")
 
 
 def _code_text(code: tuple[str, str]) -> str:
