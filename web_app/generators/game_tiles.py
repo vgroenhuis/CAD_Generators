@@ -5,7 +5,7 @@ preview, 3MF and STEP, a thumbnail, and the list of stored tiles (/stored).
 All endpoints except /defaults take the tile parameters as query parameters: tile_type,
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
 (and wall and clearance for connectors, mirror_rib, mirror_handle, mirror_colour and mirror_colour2 for the mirror holder; cell_rib, cell_rib_width,
-cover_gap and keycap_clearance for the laser holder). The files
+cover_gap and keycap_clearance for the laser holder; a set takes its holders' settings). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
 """
@@ -27,7 +27,7 @@ from cad_common.mesh_export import meshes_of, meshes_to_3mf, meshes_to_glb
 from cad_common.mesh_fuzz import fuzz, hills, subdivide
 from cad_common.thumbnail import render_png
 from game_tiles_app.game_tile_model import (
-	DEFAULT_ROUGH_SIZE, HILLS, MIRROR_TYPES, MAX_COUNT, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, body_colour, build_tiles, colors_used, describe, mirror_discs,
+	DEFAULT_ROUGH_SIZE, HILLS, MIRROR_TYPES, MAX_COUNT, SET_TYPES, PALETTE, ROUGHNESS, SMOOTH_ABOVE_TOP, hilliness, roughness, SHAPES, TILE_TYPES, TileParams, _layout, body_colour, build_tiles, colors_used, describe, mirror_discs,
 	outline_points, validate,
 )
 from web_app import code_versions
@@ -130,14 +130,18 @@ def _params(
 		rough_size = -1.0  # also when there is no rough top to size
 	if hill_height < 0 or hill_height == own_hills[0]:
 		hill_height = -1.0
+	is_set = tile_type in SET_TYPES  # a set (of holders) uses their settings, but its own handle colours
+	if is_set:
+		count, rough_depth, rough_size, hill_height = 1, -1.0, -1.0, -1.0
 	if tile_type not in MIRROR_TYPES:
-		mirror_rib, mirror_handle, mirror_colour = DEFAULT.mirror_rib, DEFAULT.mirror_handle, DEFAULT.mirror_colour
-		mirror_colour2 = DEFAULT.mirror_colour2
-	if tile_type != "mask_holder":
+		mirror_colour, mirror_colour2 = DEFAULT.mirror_colour, DEFAULT.mirror_colour2
+		if not is_set:
+			mirror_rib, mirror_handle = DEFAULT.mirror_rib, DEFAULT.mirror_handle
+	if tile_type != "mask_holder" and not is_set:
 		mask_count, mask_thickness = DEFAULT.mask_count, DEFAULT.mask_thickness
 		mask_columns, mask_rows, mask_bar = DEFAULT.mask_columns, DEFAULT.mask_rows, DEFAULT.mask_bar
 		mask_clearance, mask_fill = DEFAULT.mask_clearance, DEFAULT.mask_fill
-	if tile_type != "laser_holder":
+	if tile_type != "laser_holder" and not is_set:
 		cell_rib, cell_rib_width, cover_gap = DEFAULT.cell_rib, DEFAULT.cell_rib_width, DEFAULT.cover_gap
 		keycap_clearance = DEFAULT.keycap_clearance
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,

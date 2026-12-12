@@ -490,18 +490,21 @@ function updateTypeFields() {
 	const connector = typeSelect.value.startsWith("connector");
 	document.getElementById("tile-row").hidden = connector;
 	document.getElementById("connector-row").hidden = !connector;
+	// A set (the laser demo set) has the settings of all its holders, but its own handle
+	// colours, one set at a time, smooth, and no assembled views.
+	const set = typeSelect.value === "laser_set";
 	const holder = ["mirror_holder", "mask_holder", "wafer_holder"].includes(typeSelect.value);
-	document.getElementById("mirror-row").hidden = !holder;
+	const mask = typeSelect.value === "mask_holder" || set;
+	document.getElementById("mirror-row").hidden = !holder && !set;
 	document.getElementById("mirror-show-row").hidden = !holder;
 	document.getElementById("mirror-colour-row").hidden = !holder;
-	document.getElementById("mask-row").hidden = typeSelect.value !== "mask_holder";
-	document.getElementById("mask-grid-row").hidden = typeSelect.value !== "mask_holder";
-	document.getElementById("mask-bar-row").hidden = typeSelect.value !== "mask_holder";
-	document.getElementById("mask-fill-row").hidden = typeSelect.value !== "mask_holder";
+	for (const id of ["mask-row", "mask-grid-row", "mask-bar-row", "mask-fill-row"]) document.getElementById(id).hidden = !mask;
 	document.getElementById("show-mirror-text").textContent = {mask_holder: "Show the mirror and mask", wafer_holder: "Show the wafer"}[typeSelect.value] || "Show the mirror";
-	for (const id of ["laser-row", "laser-row2", "laser-show-row"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder";
+	for (const id of ["laser-row", "laser-row2"]) document.getElementById(id).hidden = typeSelect.value !== "laser_holder" && !set;
+	document.getElementById("laser-show-row").hidden = typeSelect.value !== "laser_holder";
 	document.getElementById("base-box").hidden = connector;
-	document.getElementById("rough-box").hidden = connector;
+	document.getElementById("rough-box").hidden = connector || set;
+	document.getElementById("count").disabled = set;
 }
 
 typeSelect.addEventListener("change", () => {

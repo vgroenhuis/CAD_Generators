@@ -32,7 +32,7 @@ import argparse
 import logging
 import math
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from cad_common.mesh_export import tessellate
@@ -1732,6 +1732,36 @@ WAFER_DIES = (5.0, 0.5, 0.4, 18.0)  # mm: the die grid's pitch, its lines' width
 WAFER_NOTCH = 1.0  # mm, the depth of the 90 degree V notch at the wafer's top
 
 
+# Sets: several types in one print (build_tiles lays them out), with their own handle colours.
+SET_TYPES = ("laser_set",)
+LASER_SET_MIRRORS = (("blue", "blue"), ("red", "red"), ("green", "green"), ("blue", "red"), ("red", "green"))  # the five mirrors' handle tops (upper, lower band)
+LASER_SET_MASK = ("black", "black")
+LASER_SET_WAFER = ("white", "white")
+
+
+def _code_text(code: tuple[str, str]) -> str:
+    """A handle's colour code in words: "blue" or "blue over red"."""
+    upper, lower = (c.replace("_", " ") for c in code)
+    return upper if upper == lower else f"{upper} over {lower}"
+
+
+def _set_build(c: Ctx) -> Design:
+    raise ValueError("A set is made of its members (set_members), not as one tile.")
+
+
+def set_members(p: TileParams) -> list[TileParams]:
+    """The tiles of a set (p.tile_type in SET_TYPES), one each, with p's other settings; in
+    print order: the mask holder, the laser holder and the wafer holder, then the mirrors."""
+    one = replace(p, count=1)
+    return ([replace(one, tile_type="mask_holder", mirror_colour=LASER_SET_MASK[0], mirror_colour2=LASER_SET_MASK[1]),
+             replace(one, tile_type="laser_holder"),
+             replace(one, tile_type="wafer_holder", mirror_colour=LASER_SET_WAFER[0], mirror_colour2=LASER_SET_WAFER[1])]
+            + [replace(one, tile_type="mirror_holder", mirror_colour=a, mirror_colour2=b) for a, b in LASER_SET_MIRRORS])
+
+
+SET_ROWS = (3, 5)  # members per row of the print: the mask, laser and wafer holders, then the mirrors
+
+
 def _holder_angle(tile_type: str) -> float:
     """The holder's cradle direction: along the diagonal for the mirror and mask holders (the
     mirror faces +X and +Y), along Y for the wafer holder (the wafer faces +X)."""
@@ -2621,6 +2651,12 @@ TILE_TYPES = {
                              "its top; printed face down beside the tile; crush ribs, handle and AprilTag-cube dots as on the mirror holder"),
     "tree": TileType("Tree", "Objects", _tree,
                      "fir tree standing on grass, three tiers of foliage on a trunk, with roots and pine cones"),
+    "laser_set": TileType("Laser demo set", "Sets", _set_build,
+                          "the toy EUV machine's pieces in one print: the laser holder, the mask holder (with its masks), the "
+                          "wafer holder (with its wafer) and five mirror holders, each mirror's handle in its own colour code (" +
+                          "; ".join(f"{i + 1}: {_code_text(code)}" for i, code in enumerate(LASER_SET_MIRRORS)) +
+                          f"; the mask holder's {_code_text(LASER_SET_MASK)}, the wafer holder's {_code_text(LASER_SET_WAFER)}); "
+                          "the settings of the separate holders apply (except the handle colours); square or rectangular tiles of at least 40 mm"),
     "connector_corners": TileType("Connector", "Special", _connector,
                                   f"sleeve to join a tile rigidly on top of a part of the same shape: "
                                   f"{CONNECTOR_HEIGHT:g} mm high, each tile goes in {CONNECTOR_SOCKET:g} mm from either side "
@@ -2714,6 +2750,14 @@ def hilliness(p: TileParams) -> tuple[float, float] | None:
 def validate(p: TileParams) -> None:
     if p.tile_type not in TILE_TYPES:
         raise ValueError(f"Unknown tile type '{p.tile_type}'; choose one of: {', '.join(TILE_TYPES)}.")
+    if p.tile_type in SET_TYPES:
+        if p.shape not in ("square", "rectangle"):
+            raise ValueError("The laser demo set needs square or rectangular tiles (the laser holder does).")
+        if p.count != 1:
+            raise ValueError("A set is made one at a time.")
+        for m in set_members(p):
+            validate(m)
+        return
     if p.shape not in SHAPES:
         raise ValueError(f"Unknown shape '{p.shape}'; choose one of: {', '.join(SHAPES)}.")
     if p.rough_depth > 2:
@@ -2968,6 +3012,11 @@ def _layout(p: TileParams) -> list[tuple[float, float]]:
 
 def colors_used(p: TileParams) -> list[str]:
     """Colour names of the tile, base first (for the filament list)."""
+    if p.tile_type in SET_TYPES:
+        names = []
+        for m in set_members(p):
+            names += [n for n in colors_used(m) if n not in names]
+        return names
     design = TILE_TYPES[p.tile_type].build(Ctx(p, p.seed))
     names = [design.base]
     for layer in design.layers:
@@ -2981,14 +3030,52 @@ def colors_used(p: TileParams) -> list[str]:
     return names
 
 
+def _set_bodies(p: TileParams) -> list[dict[str, list[Part]]]:
+    """The bodies of each member of a set (set_members), laid out for printing: in rows
+    (SET_ROWS) from the back (+Y), side by side with GRID_SPACING between the parts' outlines
+    (loose parts included), each row's fronts in line; the whole centred on the origin."""
+    members = []
+    for i, m in enumerate(set_members(p)):
+        bodies = _bodies(m, p.seed * 1000 + i)
+        boxes = [s.bounding_box() for solids in bodies.values() for s in solids]
+        lo = (min(b.min.X for b in boxes), min(b.min.Y for b in boxes))
+        hi = (max(b.max.X for b in boxes), max(b.max.Y for b in boxes))
+        members.append((bodies, lo, hi))
+    placed, y_top = [], 0.0
+    start = 0
+    for n in SET_ROWS:
+        row = members[start:start + n]
+        start += n
+        depth = max(hi[1] - lo[1] for _, lo, hi in row)
+        x = 0.0
+        for bodies, lo, hi in row:  # each part's front at the row's front
+            placed.append((bodies, x - lo[0], y_top - depth - lo[1]))
+            x += hi[0] - lo[0] + GRID_SPACING
+        y_top -= depth + GRID_SPACING
+    # Each row centred on x = 0, the whole on y = 0.
+    out, start = [], 0
+    dy = -(y_top + GRID_SPACING) / 2
+    for n in SET_ROWS:
+        dx = -(sum(hi[0] - lo[0] for _, lo, hi in members[start:start + n]) + GRID_SPACING * (n - 1)) / 2
+        for bodies, x, y in placed[start:start + n]:
+            out.append({name: [Pos(x + dx, y + dy, 0) * s for s in solids] for name, solids in bodies.items()})
+        start += n
+    return out
+
+
 def build_tiles(p: TileParams, assembled: bool = False) -> Compound:
     """All tiles in a grid, as one body per colour (labelled with the colour name); assembled:
     the laser holder's loose parts in place, with its bought parts (for the preview)."""
     validate(p)
     by_label: dict[str, list[Part]] = {}
-    for i, (x, y) in enumerate(_layout(p)):
-        for name, solids in _bodies(p, p.seed * 1000 + i, assembled).items():
-            by_label.setdefault(name, []).extend(Pos(x, y, 0) * s for s in solids)
+    if p.tile_type in SET_TYPES:
+        for bodies in _set_bodies(p):
+            for name, solids in bodies.items():
+                by_label.setdefault(name, []).extend(solids)
+    else:
+        for i, (x, y) in enumerate(_layout(p)):
+            for name, solids in _bodies(p, p.seed * 1000 + i, assembled).items():
+                by_label.setdefault(name, []).extend(Pos(x, y, 0) * s for s in solids)
     children = []
     for name, solids in by_label.items():
         body = Compound(children=[Part(s.wrapped) if not isinstance(s, Part) else s for s in solids])
@@ -3043,6 +3130,9 @@ def describe(p: TileParams, colors: list[str] | None = None) -> str:
         return (f"{n}: {t.description}; for {p.shape} tiles, {dims}: {p.wall:g} mm wall, {p.clearance:g} mm clearance, "
                 f"so the outside is {p.clearance + p.wall:g} mm larger on every side. Print it standing as shown.")
     colors = colors if colors is not None else colors_used(p)
+    if p.tile_type in SET_TYPES:
+        return (f"{t.title}: {t.description}; {p.shape}, {dims}, {p.thickness:g} mm thick. "
+                f"{len(colors)} colours: {', '.join(c.replace('_', ' ') for c in colors)}.")
     bottom = (f" The bottom (below everything you see on top) is a body of its own in {p.base_colour.replace('_', ' ')}, "
               f"to save the scarcer colours." if colors[0] == p.base_colour and p.base_colour else "")
     return (f"{n}: {t.title.lower()}, {t.description}; {p.shape}, {dims}, {p.thickness:g} mm thick. "
