@@ -20,7 +20,8 @@
     groove too; the top edge is as wide as the groove, so the top doesn't stand out. Printed upright, socket up: no supports (the
     socket's floors face up).
 
-    With `cap` (on by default), a flattened dome (`cap_height` high, as wide as the handle) is
+    With `cap` (on by default), a flattened dome (`cap_height` high, as wide as the handle's
+    bottom face, that is the knurl's grooves) is
     bolted on the bottom, for the palm, with a cheese head M4 bolt (ISO 1207 / ISO 14580, head
     7 x 2.6 mm; `bolt_length` under the head) through its middle, its head in a counterbore a
     little below the dome's top, into a pilot hole in the handle (`bolt_hole` across: the bolt
@@ -107,6 +108,11 @@ def layout(p: HolderHandleParams) -> Layout:
 def hex_radius(p: HolderHandleParams) -> float:
     """To the hex socket's corners, or the outside of their reliefs."""
     return p.hex_size / math.sqrt(3) + (p.hex_relief / 2 if p.hex_reliefs else 0.0)
+
+
+def cap_diameter(p: HolderHandleParams) -> float:
+    """As wide as the knurl's grooves (the handle's bottom face), or the handle without a knurl."""
+    return p.diameter - (2 * p.knurl_depth if p.knurl else 0.0)
 
 
 def head_top(p: HolderHandleParams) -> float:
@@ -228,8 +234,9 @@ def build_handle(p: HolderHandleParams) -> Part:
 def build_cap(p: HolderHandleParams) -> Part:
     """The domed cap, flat face down (as printed), with a counterbored hole for the bolt."""
     validate(p)
-    r, h, n = p.diameter / 2, p.cap_height, DOME_SHAPE
-    # A superellipse quadrant: upright at the rim (flush with the handle), flat in the middle.
+    r, h, n = cap_diameter(p) / 2, p.cap_height, DOME_SHAPE
+    # A superellipse quadrant: upright at the rim (flush with the handle's bottom face, as wide as
+    # the knurl's grooves), flat in the middle.
     steps = 24
     pts = [(r * math.cos(t) ** (2 / n), h * math.sin(t) ** (2 / n))
            for t in (math.pi / 2 * i / steps for i in range(steps + 1))]
@@ -323,7 +330,7 @@ def describe(p: HolderHandleParams) -> str:
              f"{HOLDER_SHANK:g} mm shank ({p.hex_depth - HOLDER_SHANK:+g} mm at its end). "
              f"Solid below the socket ({lay.hex_bottom:g} mm). Print with 100% infill.")
     if p.cap:
-        text += (f" Domed cap Ø{p.diameter:g} x {p.cap_height:g} mm, printed dome up, bolted on the bottom with a "
+        text += (f" Domed cap Ø{cap_diameter(p):g} x {p.cap_height:g} mm, printed dome up, bolted on the bottom with a "
                  f"cheese head M4 x {p.bolt_length:g} bolt (ISO 1207 / 14580), its head in a Ø{COUNTERBORE:g} mm "
                  f"counterbore {HEAD_SINK:g} mm below the dome's top; it goes "
                  f"{bolt_in_handle(p):.1f} mm into the handle, "
