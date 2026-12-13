@@ -22,7 +22,8 @@
 
     Fixes compared with the OpenSCAD original: top_flange_height and piston_flange_thickness
     are taken from the parameters (they referred to themselves), the unused and undefined
-    mounting_hole_spacing is gone, and the bottom plate no longer leaves a 0.001 mm skin
+    mounting_hole_spacing is gone, the lowest piston position of a curved cylinder is exact
+    (the OpenSCAD estimate let the lower flange dip into the bottom), and the bottom plate no longer leaves a 0.001 mm skin
     at the bottom of the bore.
 
     Can also be run standalone:  python cylinder_model.py --radius 40 --out cylinder.step
@@ -48,6 +49,7 @@ PISTON_TOP_COLOR = Color(0.9, 0.6, 0.25)
 PISTON_BOTTOM_COLOR = Color(0.8, 0.45, 0.2)
 XRING_COLOR = Color(0.13, 0.13, 0.13)
 PRINT_GAP = 4.0  # mm between parts in the print layout
+ASSEMBLY_GAP = 0.01  # mm between touching parts in the assembled view (against z-fighting)
 MIN = (Align.CENTER, Align.CENTER, Align.MIN)
 MAX = (Align.CENTER, Align.CENTER, Align.MAX)
 
@@ -109,7 +111,11 @@ def dims(p: CylinderParams) -> SimpleNamespace:
     min_dist = half_seal + p.piston_flange_thickness
     max_dist = (half_seal + p.piston_flange_thickness + p.top_x_ring_thickness / 2 + d.cap_ring_space
                 + d.cap_ring_cover + 0.5)
-    d.s_min = _centre_length(p, min_dist, -(d.bore / 2 - 1))
+    if curved(p):  # the lower flange's edge on the inside of the bend just touches the bottom
+        r = p.radius_of_curvature
+        d.s_min = r * math.atan(min_dist / (r - (d.bore - 0.6) / 2))
+    else:
+        d.s_min = min_dist
     d.s_max = p.cylinder_height - _centre_length(p, max_dist, d.bore / 2 - 1)
     d.stroke = d.s_max - d.s_min
     # Rod: mounting hole and end above the top of the body, with the piston at its lowest.
@@ -252,17 +258,31 @@ def _rod_passage_end(p: CylinderParams) -> float:
     return p.cylinder_height + d.cap_height + 1
 
 
-def build_cap(p: CylinderParams, body: Part | None = None) -> Part:
+def _body_near_cap(p: CylinderParams, gap: float) -> Part:
+    """The body where it meets the cap (wall and side block), grown by `gap` on every side."""
+    d = dims(p)
+    td, L = p.pneumatic_tube_diameter, p.cylinder_height
+    block = frame(p, L) * _block(-gap, d.cyl_d / 2 + td + 1 + gap, -(td + 2) / 2 - gap, (td + 2) / 2 + gap,
+                                 -p.top_flange_height - gap, gap)
+    return tube(p, d.cyl_d + 2 * gap, 0, L + gap) + block - tube(p, d.bore - 2 * gap, -1, L + 1)
+
+
+def build_cap(p: CylinderParams, body: Part | None = None, gap: float = 0.0) -> Part:
+    """gap > 0 (for the assembled view): the cap stays that far from the body, so their touching
+    faces do not z-fight in a render."""
     d = dims(p)
     td, t = p.pneumatic_tube_diameter, p.top_x_ring_thickness
     top = frame(p, p.cylinder_height)
     cap = top * Cylinder(d.cyl_d / 2, d.cap_height, align=MIN)
-    cap += top * _block(0, d.cyl_d / 2 + td + 0.999, -td / 2 - 2, td / 2 + 2, -1, d.cap_height)
+    cap += top * _block(0, d.cyl_d / 2 + td + 1 - max(gap, 0.001), -td / 2 - 2, td / 2 + 2, -1, d.cap_height)
     cap += top * Pos(0, 0, -1) * Cylinder((d.cyl_d + d.bore) / 4, 1.1, align=MIN)
     cone_bottom = -t / 2 - d.cap_ring_space - d.cap_ring_cover
     cap += top * Pos(0, 0, cone_bottom) * Cone((d.bore - 2) / 2, d.bore / 2, t / 2 + 1.1, align=MIN)
 
-    cap -= body if body is not None else build_body(p)
+    if gap > 0:
+        cap -= _body_near_cap(p, gap)
+    else:
+        cap -= body if body is not None else build_body(p)
     # Groove for the X-ring, and the hole below it through which the ring is put in.
     ring_od = p.top_x_ring_id + 2 * t
     z_ring = -t / 2 - 0.2
@@ -307,15 +327,16 @@ def build_piston_top(p: CylinderParams, s_piston: float) -> Part:
     return piston
 
 
-def build_piston_bottom(p: CylinderParams, s_piston: float) -> Part:
-    """Seat of the bottom X-ring with the lower flange and the pin, the piston at s_piston."""
+def build_piston_bottom(p: CylinderParams, s_piston: float, gap: float = 0.0) -> Part:
+    """Seat of the bottom X-ring with the lower flange and the pin, the piston at s_piston.
+    gap > 0 (for the assembled view): the seat ends that far below the piston top."""
     d = dims(p)
     half_seal = p.bottom_x_ring_thickness / 2
     ph = p.piston_pin_height / 2
-    piston = Pos(0, 0, -half_seal) * Cylinder(p.bottom_x_ring_id / 2, 2 * half_seal, align=MIN)
+    piston = Pos(0, 0, -half_seal) * Cylinder(p.bottom_x_ring_id / 2, 2 * half_seal - gap, align=MIN)
     piston += Pos(0, 0, -half_seal - p.piston_flange_thickness) * Cone(
         (d.bore - 0.6) / 2, (d.bore - 0.2) / 2, p.piston_flange_thickness, align=MIN)
-    piston += Pos(0, 0, half_seal) * Box(d.pin, d.pin, ph, align=MIN)
+    piston += Pos(0, 0, half_seal - gap) * Box(d.pin, d.pin, ph + gap, align=MIN)
     taper = math.degrees(math.atan(0.05 * d.pin / ph))  # to 90 % of the width at the end
     piston += extrude(Plane.XY.offset(half_seal + ph) * Rectangle(d.pin, d.pin), amount=ph, taper=taper)
     return frame(p, s_piston) * piston
@@ -330,17 +351,21 @@ def _named(part, name: str, color: Color) -> Part:
 
 
 def build_assembly(p: CylinderParams) -> Compound:
-    """All parts in place, the piston at its lowest (see motion() for moving it)."""
+    """All parts in place, the piston at its lowest, ASSEMBLY_GAP off the bottom of the bore
+    (see motion() for moving it)."""
     validate(p)
     d = dims(p)
-    body = build_body(p)
+    g = ASSEMBLY_GAP
+    s0 = d.s_min + g  # the piston just off the bottom of the bore
+    # Parts that touch are kept ASSEMBLY_GAP apart (X-rings slightly thinner), so their shared
+    # faces do not z-fight in the preview; the print files have the exact parts.
     children = [
-        _named(body, "body", BODY_COLOR),
-        _named(build_cap(p, body), "cap", CAP_COLOR),
-        _named(frame(p, p.cylinder_height) * x_ring(p.top_x_ring_id, p.top_x_ring_thickness), "x_ring_top", XRING_COLOR),
-        _named(build_piston_top(p, d.s_min), "piston_top", PISTON_TOP_COLOR),
-        _named(build_piston_bottom(p, d.s_min), "piston_bottom", PISTON_BOTTOM_COLOR),
-        _named(frame(p, d.s_min) * x_ring(p.bottom_x_ring_id, p.bottom_x_ring_thickness), "x_ring_bottom", XRING_COLOR),
+        _named(build_body(p), "body", BODY_COLOR),
+        _named(build_cap(p, gap=g), "cap", CAP_COLOR),
+        _named(frame(p, p.cylinder_height) * x_ring(p.top_x_ring_id + 2 * g, p.top_x_ring_thickness - 4 * g), "x_ring_top", XRING_COLOR),
+        _named(build_piston_top(p, s0), "piston_top", PISTON_TOP_COLOR),
+        _named(build_piston_bottom(p, s0, gap=g), "piston_bottom", PISTON_BOTTOM_COLOR),
+        _named(frame(p, s0) * x_ring(p.bottom_x_ring_id + 2 * g, p.bottom_x_ring_thickness - 4 * g), "x_ring_bottom", XRING_COLOR),
     ]
     return Compound(children=children, label="pneumatic_cylinder_assembly")
 
