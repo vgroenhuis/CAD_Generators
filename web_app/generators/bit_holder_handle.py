@@ -1,6 +1,6 @@
 """API routes for the Bit Holder Handle generator (a knurled handle for heavier work around a
 bought magnetic bit holder: a round bore for its tube and a hex socket for its shank, and a domed
-cap screwed on its bottom with a threaded stud): defaults, a summary, glTF preview (as printed or
+cap bolted on its bottom with a countersunk M4 bolt): defaults, a summary, glTF preview (as printed or
 assembled), 3MF and STEP.
 
 Built models and their files are cached (see web_app/model_cache.py); the default handle is made
@@ -37,7 +37,8 @@ def _params(
 	bore_diameter: float = Query(...), bore_depth: float = Query(...),
 	hex_size: float = Query(...), hex_depth: float = Query(...), hex_reliefs: bool = Query(DEFAULT.hex_reliefs),
 	hex_relief: float = Query(DEFAULT.hex_relief), cap: bool = Query(DEFAULT.cap),
-	cap_height: float = Query(DEFAULT.cap_height), thread_clearance: float = Query(DEFAULT.thread_clearance),
+	cap_height: float = Query(DEFAULT.cap_height), bolt_length: float = Query(DEFAULT.bolt_length),
+	bolt_hole: float = Query(DEFAULT.bolt_hole),
 ) -> HolderHandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
@@ -46,11 +47,11 @@ def _params(
 	if not hex_reliefs:  # its size doesn't matter: one cache entry
 		hex_relief = DEFAULT.hex_relief
 	if not cap:
-		cap_height, thread_clearance = DEFAULT.cap_height, DEFAULT.thread_clearance
+		cap_height, bolt_length, bolt_hole = DEFAULT.cap_height, DEFAULT.bolt_length, DEFAULT.bolt_hole
 	if bore_depth == 0:
 		bore_diameter = DEFAULT.bore_diameter
 	p = HolderHandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count,
-	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, thread_clearance)
+	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, bolt_length, bolt_hole)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -96,7 +97,7 @@ def preview_glb(p: HolderHandleParams = Depends(_params)):
 
 @router.get("/assembled.glb")
 def assembled_glb(p: HolderHandleParams = Depends(_params)):
-	"""The cap screwed on the handle, for the page's assembled view (the files hold the parts as printed)."""
+	"""The cap bolted on the handle, with the bolt, for the page's assembled view (the files hold the parts as printed)."""
 	if not p.cap:
 		return preview_glb(p)
 	return glb_response(assembled_cache.file(_key(p), p, "glb", FILES["glb"]))

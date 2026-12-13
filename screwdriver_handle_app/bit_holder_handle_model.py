@@ -14,18 +14,18 @@
     Both are tight fits by default: with 100% infill a printed hole comes out about its nominal
     size, so 6.60 mm across flats grips a 6.35 mm (1/4") shank.
 
-    The outside is the Screwdriver Handle's: a diamond knurl between smooth collars (here starting
-    and ending in a groove, so every diamond is whole), a rounded top edge (or a taper to a
-    narrower tip) and a flat bottom, which holds on to the bed. Printed upright, socket up: no
-    supports (the socket's floors face up).
+    The outside is the Screwdriver Handle's diamond knurl, here from the bottom (which starts in
+    the knurl's groove all round, so the first row of diamonds is whole and the flat bottom holds
+    on to the bed) up to a smooth collar at the top (the knurl ends in a groove there too), a
+    rounded top edge (or a taper to a narrower tip). Printed upright, socket up: no supports (the
+    socket's floors face up).
 
     With `cap` (on by default), a flattened dome (`cap_height` high, as wide as the handle) is
-    screwed on the bottom, for the palm. It is printed dome up, so it gets a threaded hole, as
-    does the handle's bottom, and a short printed threaded stud joins them: screw the stud into
-    the handle until it stops, then the cap onto it until it meets the handle. (A threaded plug on
-    the cap, or a stud on the handle, could not be printed without supports.) The threads have
-    the Screwdriver Handle's rounded 2 mm pitch profile; the holes' ceilings are a 45 degree cone
-    (the handle's) and a short flat bridge (the cap's).
+    bolted on the bottom, for the palm, with a cheese head M4 bolt (ISO 1207 / ISO 14580, head
+    7 x 2.6 mm; `bolt_length` under the head) through its middle, its head in a counterbore a
+    little below the dome's top, into a pilot hole in the handle (`bolt_hole` across: the bolt
+    cuts its own thread in 100% infill; larger for a heat-set insert), with a 45 degree conical
+    end so it prints without supports. The cap prints dome up (the counterbore opens upwards).
 
     Can also be run standalone:  python bit_holder_handle_model.py --out handle.step
 """
@@ -37,25 +37,25 @@ import math
 from dataclasses import dataclass
 
 from build123d import (
-    Align, Axis, Box, Circle, Color, Compound, Line, Part, Plane, Polygon, Pos, RegularPolygon, Rot, Spline, Wire,
+    Axis, Circle, Color, Compound, Line, Part, Plane, Polygon, Pos, RegularPolygon, Rot, Spline, Wire,
     export_step, extrude, make_face, revolve,
 )
 
 from screwdriver_handle_app.screwdriver_handle_model import (
-    BIT_COLOUR, COLLAR_TOP, MIN_WALL, SOCKET_CHAMFER, TAPER_COLLAR, THREAD_DEPTH, TIP_ROUND, TOP_ROUND, _hex,
-    _outer_rings, screw_bit, thread,
+    BIT_COLOUR, COLLAR_TOP, MIN_WALL, SOCKET_CHAMFER, TAPER_COLLAR, TIP_ROUND, TOP_ROUND, _hex,
+    _outer_rings, screw_bit,
 )
 
 COLOUR = Color(0.85, 0.35, 0.2)
 CAP_COLOUR = Color(0.3, 0.3, 0.32)
-STUD_COLOUR = Color(0.55, 0.56, 0.6)
-COLLAR_BOTTOM = 4.0  # mm of smooth grip at the bottom (without the cap)
-COLLAR_ABOVE_THREAD = 3.0  # mm of smooth grip above the handle's threaded hole (with the cap)
-HANDLE_THREAD = 7.0  # mm, the threaded hole in the handle's bottom
-THREAD_INNER = 4.5  # mm, the holes' thread: crest radius (the root is THREAD_DEPTH further out)
-CAP_SOLID = 2.0  # mm of the cap above its threaded hole, at the centre
-STUD_GAP = 0.4  # mm, the stud is this much shorter than both holes, so the cap meets the handle
-STUD_CHAMFER = 0.6  # mm, at both ends of the stud, so it starts easily
+BOLT_COLOUR = Color(0.55, 0.56, 0.6)
+BOLT_D = 4.0  # M4
+BOLT_CLEARANCE = 4.4  # mm, the hole through the cap
+HEAD_D = 7.0  # mm, a cheese head M4's head (ISO 1207 / ISO 14580)
+HEAD_K = 2.6  # mm, its height
+COUNTERBORE = 7.6  # mm, the counterbore for the head
+HEAD_SINK = 0.3  # mm, the head's top below the dome's top
+HOLE_SPARE = 2.0  # mm of pilot hole beyond the bolt's tip
 DOME_SHAPE = 3.0  # superellipse exponent of the cap's profile (2: an elliptic dome; higher: flatter)
 # The bought holder (as measured): a round steel tube with a 1/4" hex shank.
 HOLDER_LENGTH = 60.0
@@ -83,7 +83,8 @@ class HolderHandleParams:
     hex_relief: float = 0.4  # their diameter
     cap: bool = True  # a domed cap screwed on the bottom
     cap_height: float = 6.0
-    thread_clearance: float = 0.3  # on the radius, between the stud and the holes
+    bolt_length: float = 16.0  # a cheese head M4 bolt, under the head
+    bolt_hole: float = 3.8  # the pilot hole in the handle (the bolt cuts its own thread; ~5.6 for a heat-set insert)
 
 
 @dataclass
@@ -98,8 +99,7 @@ class Layout:
 
 def layout(p: HolderHandleParams) -> Layout:
     bore_bottom = p.length - p.bore_depth
-    return Layout(bore_bottom - p.hex_depth, bore_bottom, p.length,
-                  HANDLE_THREAD + COLLAR_ABOVE_THREAD if p.cap else COLLAR_BOTTOM,
+    return Layout(bore_bottom - p.hex_depth, bore_bottom, p.length, 0.0,
                   p.length - (p.taper_length + TAPER_COLLAR if p.taper_length > 0 else COLLAR_TOP))
 
 
@@ -108,18 +108,24 @@ def hex_radius(p: HolderHandleParams) -> float:
     return p.hex_size / math.sqrt(3) + (p.hex_relief / 2 if p.hex_reliefs else 0.0)
 
 
-def cap_hole(p: HolderHandleParams) -> float:
-    """Depth of the cap's threaded hole."""
-    return p.cap_height - CAP_SOLID
+def head_top(p: HolderHandleParams) -> float:
+    """The bolt head's top, above the cap's flat face."""
+    return p.cap_height - HEAD_SINK
 
 
-def stud_length(p: HolderHandleParams) -> float:
-    return HANDLE_THREAD + cap_hole(p) - STUD_GAP
+def counterbore_floor(p: HolderHandleParams) -> float:
+    """The counterbore's floor (under the bolt's head), above the cap's flat face."""
+    return head_top(p) - HEAD_K
+
+
+def bolt_in_handle(p: HolderHandleParams) -> float:
+    """How far the bolt goes into the handle."""
+    return p.bolt_length - counterbore_floor(p)
 
 
 def handle_hole_top(p: HolderHandleParams) -> float:
-    """The top of the cone above the handle's threaded hole."""
-    return HANDLE_THREAD + THREAD_INNER + THREAD_DEPTH + 0.3
+    """The top of the pilot hole's conical end."""
+    return bolt_in_handle(p) + HOLE_SPARE + p.bolt_hole / 2
 
 
 def radius_at(p: HolderHandleParams, z: float) -> float:
@@ -152,10 +158,14 @@ def validate(p: HolderHandleParams) -> None:
     if p.cap:
         if not 4 <= p.cap_height <= 20:
             raise ValueError("The cap's height must be between 4 and 20 mm.")
-        if not 0 <= p.thread_clearance <= 1:
-            raise ValueError("The thread clearance must be between 0 and 1 mm.")
-        if THREAD_INNER + THREAD_DEPTH + MIN_WALL > p.diameter / 2 - (p.knurl_depth if p.knurl else 0):
-            raise ValueError("The handle is too thin for the cap's thread: turn the cap off or make it wider.")
+        if counterbore_floor(p) < 1.5:
+            raise ValueError(f"The cap is too low for the bolt's head: make it at least "
+                             f"{math.ceil(2 * (p.cap_height - counterbore_floor(p) + 1.5)) / 2:g} mm high.")
+        if not 3 <= p.bolt_hole <= 7:
+            raise ValueError("The bolt's hole in the handle must be 3 to 7 mm across.")
+        if not 6 <= bolt_in_handle(p) <= 60:
+            raise ValueError(f"The bolt must go 6 to 60 mm into the handle: use a bolt of "
+                             f"{math.ceil(counterbore_floor(p) + 6):g} to {math.floor(counterbore_floor(p) + 60):g} mm.")
     r = p.diameter / 2
     grip = r - (p.knurl_depth if p.knurl else 0)  # the knurl's grooves
     widest = max(hex_radius(p), p.bore_diameter / 2 if p.bore_depth > 0 else 0)
@@ -187,28 +197,8 @@ def validate(p: HolderHandleParams) -> None:
 def build_handle(p: HolderHandleParams) -> Part:
     validate(p)
     lay = layout(p)
-    r = p.diameter / 2
-    if p.cap:
-        # Two parts, joined at the end: a smooth bottom collar (a true solid of revolution) with
-        # the threaded hole, and above it the knurled polyhedron. (Cutting the thread from the
-        # polyhedron takes many times longer: its curved face is tested against many triangles.)
-        split = lay.knurl_bottom - p.knurl_depth - 1.0
-        collar = Part(revolve(Plane.XZ * Polygon((0, 0), (r, 0), (r, split), (0, split), align=None), Axis.Z).wrapped)
-        body = _outer_rings(p, split, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND, full_diamonds=True)
-        # The threaded hole: a threaded rod's shape (made longer and cut off with a plane: faces
-        # bounded by the twisted extrusion's own end curve are tessellated wrongly), the thread
-        # starting right at the bottom; above it a 45 degree cone, so it prints without supports.
-        outer = THREAD_INNER + THREAD_DEPTH
-        rod = thread(THREAD_INNER, outer, -1.0, HANDLE_THREAD + 1.0) - (
-            Pos(0, 0, HANDLE_THREAD) * Box(4 * r, 4 * r, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)))
-        cone = Part(revolve(Plane.XZ * Polygon((0, HANDLE_THREAD - 0.01), (outer + 0.3, HANDLE_THREAD - 0.01),
-                                               (0, handle_hole_top(p)), align=None), Axis.Z).wrapped)
-        collar = collar.cut(rod, cone)
-        if handle_hole_top(p) > split:
-            body = body.cut(cone)
-    else:
-        collar = None
-        body = _outer_rings(p, 0.0, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND, full_diamonds=True)
+    # The outside as one polyhedron, knurled from the bed up.
+    body = _outer_rings(p, 0.0, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND, full_diamonds=True)
     tools = [_hex(p.hex_size, lay.hex_bottom, lay.bore_bottom + 0.01)]
     # Optional round reliefs centred on the hex socket's corners: a printed hexagon's corners
     # come out rounded, and the shank's are sharp (without them the fit is tighter).
@@ -226,12 +216,16 @@ def build_handle(p: HolderHandleParams) -> Part:
     # The lead-in: a 45 degree countersink at the mouth.
     tools.append(Part((Pos(0, 0, lay.length - SOCKET_CHAMFER) * extrude(
         Circle(mouth), amount=SOCKET_CHAMFER + 0.1, taper=-45)).wrapped))
-    body = body.cut(*tools)
-    return Part((collar + body).wrapped) if collar is not None else Part(body.wrapped)
+    if p.cap:
+        # The bolt's pilot hole, with a 45 degree conical end so it prints without supports.
+        rh, top = p.bolt_hole / 2, handle_hole_top(p)
+        tools.append(Part(revolve(Plane.XZ * Polygon((0, -1), (rh, -1), (rh, top - rh), (0, top), align=None),
+                                  Axis.Z).wrapped))
+    return Part(body.cut(*tools).wrapped)
 
 
 def build_cap(p: HolderHandleParams) -> Part:
-    """The domed cap, flat face down (as printed), with a threaded hole in it from below."""
+    """The domed cap, flat face down (as printed), with a counterbored hole for the bolt."""
     validate(p)
     r, h, n = p.diameter / 2, p.cap_height, DOME_SHAPE
     # A superellipse quadrant: upright at the rim (flush with the handle), flat in the middle.
@@ -241,50 +235,39 @@ def build_cap(p: HolderHandleParams) -> Part:
     pts[-1] = (0.0, h)
     profile = Wire([Spline(*pts), Line((0, h), (0, 0)), Line((0, 0), (r, 0))])
     dome = revolve(Plane.XZ * make_face(profile), Axis.Z)
-    depth = cap_hole(p)
-    rod = thread(THREAD_INNER, THREAD_INNER + THREAD_DEPTH, -1.0, depth + 1.0) - (
-        Pos(0, 0, depth) * Box(4 * r, 4 * r, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)))
-    return Part((dome - rod).wrapped)
+    # The bolt's clearance hole and the counterbore for its head, the head's top HEAD_SINK below
+    # the dome's top (prints dome up: the counterbore's floor faces up).
+    rc, rb, fl = BOLT_CLEARANCE / 2, COUNTERBORE / 2, counterbore_floor(p)
+    hole = revolve(Plane.XZ * Polygon((0, -1), (rc, -1), (rc, fl), (rb, fl), (rb, h + 1), (0, h + 1), align=None),
+                   Axis.Z)
+    return Part((dome - hole).wrapped)
 
 
-def build_stud(p: HolderHandleParams) -> Part:
-    """The threaded stud that joins the cap to the handle, upright (as printed)."""
-    validate(p)
-    c = p.thread_clearance
-    inner, outer = THREAD_INNER - c, THREAD_INNER + THREAD_DEPTH - c
-    length = stud_length(p)
-    rod = thread(inner, outer, -1.0, length + 1.0)
-    # Cut to length with planes (an intersection with the twisted extrusion fails), both ends
-    # chamfered so the thread starts easily.
-    e = STUD_CHAMFER
-    box = Box(4 * outer, 4 * outer, 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    ring = Plane.XZ * Polygon((outer - e, 0), (outer + 1, 0), (outer + 1, e + 1), align=None)
-    rod = rod - (Pos(0, 0, length) * box) - (Pos(0, 0, -2) * box)
-    rod = rod - revolve(ring, Axis.Z) - (Pos(0, 0, length) * Rot(180, 0, 0) * revolve(ring, Axis.Z))
-    return Part(rod.wrapped)
+def m4_bolt(length: float) -> Part:
+    """A cheese head M4 bolt (ISO 14580, a plain shank without a thread, `length` under the head),
+    for the page's preview: its head's top at z = 0, pointing down."""
+    head = Pos(0, 0, -HEAD_K) * extrude(Circle(HEAD_D / 2), amount=HEAD_K)
+    head -= Pos(0, 0, -1.3) * extrude(RegularPolygon(1.9, 6), amount=2)  # (a hexagon for the T20 recess)
+    shank = Pos(0, 0, -HEAD_K - length) * extrude(Circle(BOLT_D / 2 - 0.1), amount=length)
+    return Part((head + shank).wrapped)
 
 
 def build_holder_handle(p: HolderHandleParams, assembled: bool = False) -> Compound:
-    """The handle upright in print orientation, and with the cap its cap (dome up) and stud beside
-    it; or, assembled, the cap screwed on the handle's bottom (for the page's preview)."""
+    """The handle upright in print orientation, and with the cap its cap (dome up) beside it; or,
+    assembled, the cap bolted on the handle's bottom, with the bolt (for the page's preview)."""
     handle = Part(build_handle(p).wrapped)
     handle.label, handle.color = "handle", COLOUR
     parts = [handle]
     if p.cap:
         d = p.diameter
         if assembled:
-            # The stud's bottom a whole number of pitches (2 mm) below the handle's bottom, so its
-            # thread meshes with both holes' (all start at the same turn); the turned-over cap's
-            # thread then meets it too (the thread's profile is symmetric).
-            cap = Pos(0, 0, -0.02) * Rot(180, 0, 0) * build_cap(p)
-            stud = Pos(0, 0, -2 * math.ceil((cap_hole(p) - 0.01) / 2)) * build_stud(p)
+            cap = Part((Pos(0, 0, -0.02) * Rot(180, 0, 0) * build_cap(p)).wrapped)
+            bolt = Part((Pos(0, 0, -head_top(p) - 0.04) * Rot(180, 0, 0) * m4_bolt(p.bolt_length)).wrapped)
+            bolt.label, bolt.color = "bolt", BOLT_COLOUR
         else:
-            cap = Pos(d + 6, 0, 0) * build_cap(p)
-            stud = Pos(1.5 * d + 12 + THREAD_INNER, 0, 0) * build_stud(p)
-        cap, stud = Part(cap.wrapped), Part(stud.wrapped)
+            cap, bolt = Part((Pos(d + 6, 0, 0) * build_cap(p)).wrapped), None
         cap.label, cap.color = "cap", CAP_COLOUR
-        stud.label, stud.color = "stud", STUD_COLOUR
-        parts += [cap, stud]
+        parts += [cap] + ([bolt] if bolt is not None else [])
     return Compound(children=parts, label="bit_holder_handle")
 
 
@@ -339,10 +322,12 @@ def describe(p: HolderHandleParams) -> str:
              f"{HOLDER_SHANK:g} mm shank ({p.hex_depth - HOLDER_SHANK:+g} mm at its end). "
              f"Solid below the socket ({lay.hex_bottom:g} mm). Print with 100% infill.")
     if p.cap:
-        text += (f" Domed cap Ø{p.diameter:g} x {p.cap_height:g} mm, printed dome up, screwed on the bottom with a "
-                 f"{stud_length(p):.1f} mm threaded stud (Ø{2 * (THREAD_INNER + THREAD_DEPTH - p.thread_clearance):.1f}, "
-                 f"2 mm pitch; {HANDLE_THREAD:g} mm into the handle, {cap_hole(p):g} mm into the cap): screw the stud "
-                 f"into the handle until it stops, then the cap onto it.")
+        text += (f" Domed cap Ø{p.diameter:g} x {p.cap_height:g} mm, printed dome up, bolted on the bottom with a "
+                 f"cheese head M4 x {p.bolt_length:g} bolt (ISO 1207 / 14580), its head in a Ø{COUNTERBORE:g} mm "
+                 f"counterbore {HEAD_SINK:g} mm below the dome's top; it goes "
+                 f"{bolt_in_handle(p):.1f} mm into the handle, "
+                 + (f"into a Ø{p.bolt_hole:g} mm pilot hole, and cuts its own thread." if p.bolt_hole < BOLT_D
+                    else f"into a Ø{p.bolt_hole:g} mm hole: for an M4 heat-set insert."))
     return text
 
 

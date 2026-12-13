@@ -300,7 +300,7 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
     radius: the outermost radius (default: the handle's). full_diamonds: the knurl starts and ends
     in a groove all round (reached from the collars by 45 degree steps), so its first and last
     rows are whole diamonds, not halves cut off by the collars (needs knurl[0] - knurl_depth above
-    start)."""
+    start, or knurl[0] at start: then the bottom face is as wide as the groove)."""
     r = radius or p.diameter / 2
     m = p.knurl_count
     n = 2 * m * max(1, round(SEGMENTS / (2 * m)))  # a multiple of the knurl's points per ring
@@ -320,7 +320,7 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
         # Points (a, b): angle a * pi / m, height k0 + b * (k1 - k0) / rows; a + b odd: a diamond's
         # apex (radius r), even: a corner between diamonds (in the grooves).
         full = full_diamonds and top_round is not None
-        if full:
+        if full and k0 > start:  # (a knurl from the bottom up starts in its groove)
             smooth(k0 - p.knurl_depth, r)
         first_knurl = len(rings)
         for b in range(rows + 1):

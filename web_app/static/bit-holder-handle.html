@@ -124,13 +124,15 @@
 			<div class="side">
 				<h3>Domed cap</h3>
 				<label class="check" for="cap"><input type="checkbox" id="cap"> Cap on the bottom</label>
+				<label for="cap_height">Height (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="cap_height">
 				<div class="row">
-					<div><label for="cap_height">Height (mm)</label>
-					<input type="text" inputmode="decimal" autocomplete="off" id="cap_height"></div>
-					<div><label for="thread_clearance">Thread clearance (mm)</label>
-					<input type="text" inputmode="decimal" autocomplete="off" id="thread_clearance"></div>
+					<div><label for="bolt_length">M4 bolt length (mm)</label>
+					<input type="text" inputmode="decimal" autocomplete="off" id="bolt_length"></div>
+					<div><label for="bolt_hole">Hole in handle (mm)</label>
+					<input type="text" inputmode="decimal" autocomplete="off" id="bolt_hole"></div>
 				</div>
-				<div class="hint">A flattened dome as wide as the handle, for the palm, printed dome up. A short printed threaded stud (Ø10, 2 mm pitch) joins it to the handle: screw the stud into the handle's bottom until it stops, then the cap onto it. The clearance is the gap on every side between the stud's thread and the holes'. Off: a flat bottom.</div>
+				<div class="hint">A flattened dome as wide as the handle, for the palm, printed dome up, held by a countersunk M4 bolt (ISO 10642, length including the head) through its middle, the head flush with the dome. The bolt cuts its own thread in a 3.8 mm pilot hole in the handle (100% infill; it prints a little tighter); about 5.6 mm takes an M4 heat-set insert instead. Off: a flat bottom.</div>
 			</div>
 
 			<button id="defaults-btn" type="button" class="secondary" title="Every setting back to its default">Restore default settings</button>
@@ -138,13 +140,13 @@
 			<button id="download-step-btn" disabled>Download STEP (recommended)</button>
 			<button id="download-btn" disabled>Download 3MF</button>
 			<label class="check" for="cut_view"><input type="checkbox" id="cut_view"> Cut view (see inside)</label>
-			<label class="check" for="assembled_view"><input type="checkbox" id="assembled_view"> Assembled view (cap screwed on)</label>
+			<label class="check" for="assembled_view"><input type="checkbox" id="assembled_view"> Assembled view (cap bolted on)</label>
 			<label class="check" for="show_holder"><input type="checkbox" id="show_holder"> Show the bit holder (with a PH1 bit)</label>
 
 			<div id="status">Enter dimensions and click Generate.</div>
 			<div id="info"></div>
 
-			<div class="fixed-info">Shown and saved in print orientation: the handle upright on its bottom end, the socket up, the cap (dome up) and the stud beside it, each a separate object in the 3MF. Prints without supports.</div>
+			<div class="fixed-info">Shown and saved in print orientation: the handle upright on its bottom end, the socket up, the cap beside it, dome up, each a separate object in the 3MF. Prints without supports.</div>
 		</div>
 		<div class="viewer">
 			<div class="viewer-placeholder" id="viewer-placeholder">No model generated yet.</div>
