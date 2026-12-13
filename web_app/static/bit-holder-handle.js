@@ -15,6 +15,7 @@ const downloadBtn = document.getElementById("download-btn");
 const downloadStepBtn = document.getElementById("download-step-btn");
 const infoEl = document.getElementById("info");
 const knurlInput = document.getElementById("knurl");
+const reliefsInput = document.getElementById("hex_reliefs");
 const cutInput = document.getElementById("cut_view");
 const bitsInput = document.getElementById("show_holder");
 const defaultsBtn = document.getElementById("defaults-btn");
@@ -94,12 +95,13 @@ function parseNumber(text, negative = false) {
 // Fields that don't matter for the current choices are greyed out.
 function updateFields() {
 	inputs.knurl_depth.disabled = inputs.knurl_count.disabled = !knurlInput.checked;
+	inputs.hex_relief.disabled = !reliefsInput.checked;
 	inputs.tip_diameter.disabled = parseNumber(inputs.taper_length.value) === 0;
 	inputs.bore_diameter.disabled = parseNumber(inputs.bore_depth.value) === 0;
 }
 
 function readParams() {
-	const params = { knurl: knurlInput.checked };
+	const params = { knurl: knurlInput.checked, hex_reliefs: reliefsInput.checked };
 	for (const id of NUMBER_FIELDS) {
 		const value = parseNumber(inputs[id].value);
 		if (!Number.isFinite(value) || (INTEGER_FIELDS.includes(id) && !Number.isInteger(value))) {
@@ -285,10 +287,12 @@ downloadBtn.addEventListener("click", () => onDownload("3mf"));
 downloadStepBtn.addEventListener("click", () => onDownload("step"));
 cutInput.addEventListener("change", applyCutView);
 bitsInput.addEventListener("change", () => updateBits(lastQuery));
-knurlInput.addEventListener("change", () => {
-	updateFields();
-	onGenerate();
-});
+for (const el of [knurlInput, reliefsInput]) {
+	el.addEventListener("change", () => {
+		updateFields();
+		onGenerate();
+	});
+}
 Object.values(inputs).forEach((el) => {
 	el.addEventListener("input", () => {
 		updateFields();

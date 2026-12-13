@@ -8,8 +8,9 @@
       * a round bore for the tube (`bore_diameter`, `bore_depth` deep), whose flat floor the
         tube's end rests on, with a small lead-in chamfer at its mouth
       * below it a hex socket for the shank (`hex_size` across flats, `hex_depth` deep, a little
-        longer than the shank so the tube, not the shank's end, takes the push), with a round
-        relief (`hex_relief` across) at each corner, as printed corners come out rounded
+        longer than the shank so the tube, not the shank's end, takes the push), optionally
+        (`hex_reliefs`, off by default for a tight fit) with a round relief (`hex_relief` across)
+        at each corner, as printed corners come out rounded
     Both are tight fits by default: with 100% infill a printed hole comes out about its nominal
     size, so 6.60 mm across flats grips a 6.35 mm (1/4") shank.
 
@@ -59,7 +60,8 @@ class HolderHandleParams:
     bore_depth: float = 25.0  # the 35 mm tube goes in 25 mm, 10 mm stick out
     hex_size: float = 6.60  # across flats, for the 6.35 mm (1/4") shank
     hex_depth: float = 26.0  # the 25 mm shank, and 1 mm to spare at its end
-    hex_relief: float = 0.4  # diameter of the round reliefs at the hex socket's corners (0: none)
+    hex_reliefs: bool = False  # round reliefs at the hex socket's corners (off: the tightest fit)
+    hex_relief: float = 0.4  # their diameter
 
 
 @dataclass
@@ -79,8 +81,8 @@ def layout(p: HolderHandleParams) -> Layout:
 
 
 def hex_radius(p: HolderHandleParams) -> float:
-    """To the outside of the hex socket's corner reliefs."""
-    return p.hex_size / math.sqrt(3) + p.hex_relief / 2
+    """To the hex socket's corners, or the outside of their reliefs."""
+    return p.hex_size / math.sqrt(3) + (p.hex_relief / 2 if p.hex_reliefs else 0.0)
 
 
 def radius_at(p: HolderHandleParams, z: float) -> float:
@@ -103,8 +105,8 @@ def validate(p: HolderHandleParams) -> None:
         raise ValueError("The number of diamonds around must be between 8 and 80.")
     if not 2 <= p.hex_size <= 20 or not 2 <= p.hex_depth <= 100:
         raise ValueError("The hex socket must be 2 to 20 mm across flats and 2 to 100 mm deep.")
-    if not 0 <= p.hex_relief <= 2:
-        raise ValueError("The hex socket's corner reliefs must be between 0 (none) and 2 mm across.")
+    if p.hex_reliefs and not 0 < p.hex_relief <= 2:
+        raise ValueError("The hex socket's corner reliefs must be more than 0 and at most 2 mm across.")
     if not 0 <= p.bore_depth <= 100:
         raise ValueError("The round bore must be 0 (none) to 100 mm deep.")
     if p.bore_depth > 0 and not 2 * hex_radius(p) + 0.4 <= p.bore_diameter <= 40:
@@ -143,10 +145,10 @@ def build_handle(p: HolderHandleParams) -> Part:
     # The outside as one polyhedron from the bed up: no chamfer at the bottom.
     body = _outer_rings(p, 0.0, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND)
     tools = [_hex(p.hex_size, lay.hex_bottom, lay.bore_bottom + 0.01)]
-    # Round reliefs centred on the hex socket's corners: a printed hexagon's corners come out
-    # rounded, and the shank's are sharp.
+    # Optional round reliefs centred on the hex socket's corners: a printed hexagon's corners
+    # come out rounded, and the shank's are sharp (without them the fit is tighter).
     corner = p.hex_size / math.sqrt(3)
-    for k in range(6 if p.hex_relief > 0 else 0):
+    for k in range(6 if p.hex_reliefs else 0):
         a = math.radians(60 * k)
         tools.append(Part((Pos(corner * math.cos(a), corner * math.sin(a), lay.hex_bottom) * extrude(
             Circle(p.hex_relief / 2), amount=lay.bore_bottom + 0.01 - lay.hex_bottom)).wrapped))
@@ -211,7 +213,8 @@ def describe(p: HolderHandleParams) -> str:
                  f"(Ø{HOLDER_TUBE_DIAMETER:g}) rests on its floor and sticks out {out:g} mm. ")
     else:
         text += "No round bore: the holder's tube rests on the top face. "
-    text += (f"Below it a hex socket {p.hex_size:g} mm across flats, {p.hex_depth:g} mm deep, for the "
+    text += (f"Below it a hex socket {p.hex_size:g} mm across flats, {p.hex_depth:g} mm deep"
+             f"{f' with Ø{p.hex_relief:g} mm corner reliefs' if p.hex_reliefs else ', sharp corners'}, for the "
              f"{HOLDER_SHANK:g} mm shank ({p.hex_depth - HOLDER_SHANK:+g} mm at its end). "
              f"Solid below the socket ({lay.hex_bottom:g} mm). Print with 100% infill.")
     return text

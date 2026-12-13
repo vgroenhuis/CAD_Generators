@@ -114,9 +114,11 @@
 					<div><label for="hex_depth">Depth (mm)</label>
 					<input type="text" inputmode="decimal" autocomplete="off" id="hex_depth"></div>
 				</div>
-				<label for="hex_relief">Corner reliefs (mm)</label>
+				<div class="hint">The shank is 6.35 mm (1/4") across flats and 25 mm long; 6.60 mm is a tight fit with 100% infill. The socket is a little deeper than the shank, so the tube takes the push.</div>
+				<label class="check" for="hex_reliefs"><input type="checkbox" id="hex_reliefs"> Corner reliefs</label>
+				<label for="hex_relief">Relief diameter (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="hex_relief">
-				<div class="hint">The shank is 6.35 mm (1/4") across flats and 25 mm long; 6.60 mm is a tight fit with 100% infill. The socket is a little deeper than the shank, so the tube takes the push. Each corner gets a small round relief of this diameter (printed corners come out rounded, the shank's are sharp); 0 for none.</div>
+				<div class="hint">A small round relief centred on each corner: printed corners come out rounded and the shank's are sharp, so with them the shank goes in more easily. Off by default, for the tightest fit.</div>
 			</div>
 
 			<button id="defaults-btn" type="button" class="secondary" title="Every setting back to its default">Restore default settings</button>
