@@ -32,6 +32,7 @@ FILES = {
 def _params(
 	labels: str = Query(DEFAULT.labels, max_length=200),
 	lid_url: str = Query(DEFAULT.lid_url, max_length=300), lid_title: str = Query(DEFAULT.lid_title, max_length=30),
+	lid_caption: str = Query(DEFAULT.lid_caption, max_length=60),
 	lid_note: str = Query(DEFAULT.lid_note, max_length=40), bits: int = Query(DEFAULT.bits),
 	torx_sizes: str = Query(DEFAULT.torx_sizes, max_length=200), hex_sizes: str = Query(DEFAULT.hex_sizes, max_length=200),
 	pair_bits: int = Query(DEFAULT.pair_bits), pair_font_size: float = Query(DEFAULT.pair_font_size),
@@ -70,7 +71,7 @@ def _params(
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
 		labels=labels, torx_sizes=torx_sizes, hex_sizes=hex_sizes, pair_bits=pair_bits, pair_font_size=pair_font_size, icons=icons,
-		lid_url=lid_url.strip(), lid_title=lid_title.strip(), lid_note=lid_note.strip(), bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
+		lid_url=lid_url.strip(), lid_title=lid_title.strip(), lid_caption=lid_caption.strip(), lid_note=lid_note.strip(), bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
 		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, label_raise=label_raise, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,

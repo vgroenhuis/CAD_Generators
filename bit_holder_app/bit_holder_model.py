@@ -106,6 +106,7 @@ class BitHolderParams:
     handle_columns: int = 2  # each from the back: bought, large, small
     lid_url: str = "https://closer.ram.eemcs.utwente.nl/bits/"  # a QR code on the lid's top ("": none)
     lid_title: str = "Read first"  # red, above the QR code
+    lid_caption: str = "closer.ram.eemcs.utwente.nl/bits"  # black, below the QR code ("": none)
     lid_note: str = "screwed"  # black, on the inside of the lid's top (readable with the lid open)
     column_gap: float = 1.0  # mm between the lid and the first column, and between columns (their widest handles)
 
@@ -460,9 +461,9 @@ def validate(p: BitHolderParams) -> None:
             raise ValueError("The bought screwdrivers' handles must be at least as wide as their sockets (and at most 80 mm).")
         if not 3 <= p.bought_depth <= 150:
             raise ValueError("The bought screwdrivers' holes must be between 3 and 150 mm deep.")
-    if len(p.lid_url) > 300 or len(p.lid_title) > 30 or len(p.lid_note) > 40:
-        raise ValueError("The lid's QR code link can be at most 300 characters, its title 30 and its note 40.")
-    if p.lid_url.strip() or p.lid_title.strip() or p.lid_note.strip():
+    if len(p.lid_url) > 300 or len(p.lid_title) > 30 or len(p.lid_note) > 40 or len(p.lid_caption) > 60:
+        raise ValueError("The lid's QR code link can be at most 300 characters, its title 30, its caption 60 and its note 40.")
+    if p.lid_url.strip() or p.lid_title.strip() or p.lid_note.strip() or p.lid_caption.strip():
         lay = lid_marks_layout(p)
         if lay["n"] and lay["module"] < 0.8:
             raise ValueError("The QR code doesn't fit on the lid with modules of at least 0.8 mm: a shorter link, "
@@ -470,7 +471,8 @@ def validate(p: BitHolderParams) -> None:
         wl = lid_size(p)[0] - 2 * LID_MARK_MARGIN
         if p.lid_note.strip() and p.lid_thickness < 2 * LID_MARK_DEPTH + 0.4:
             raise ValueError(f"The lid's top must be at least {2 * LID_MARK_DEPTH + 0.4:g} mm thick for the text inside it.")
-        for s, size in ((p.lid_title.strip(), LID_TITLE_SIZE), (p.lid_note.strip(), LID_NOTE_SIZE)):
+        for s, size in ((p.lid_title.strip(), LID_TITLE_SIZE), (p.lid_caption.strip(), LID_CAPTION_SIZE),
+                        (p.lid_note.strip(), LID_NOTE_SIZE)):
             if s and printable_text(s, size).bounding_box().size.X > wl:
                 raise ValueError(f"The lid text '{s}' is wider than the lid: make it shorter.")
     left, right, front, back = base_extent(p)
@@ -618,6 +620,7 @@ LID_MARK_DEPTH = 0.6  # mm, the QR code and texts inlaid in the lid's top (print
 LID_MARK_MARGIN = 4.0  # mm from the lid's edges
 LID_TITLE_SIZE = 8.0  # mm, the title's height
 LID_NOTE_SIZE = 10.0  # mm, the note's height (inside the lid)
+LID_CAPTION_SIZE = 5.0  # mm, the caption's height (below the QR code)
 LID_MARK_GAP = 3.0  # mm between the texts and the QR code (the code's own quiet zone: the lid's colour)
 
 
@@ -632,11 +635,13 @@ def lid_marks_layout(p: BitHolderParams) -> dict:
     """Where the lid's marks go (centred along X; y of each centre) and the QR code's module size."""
     w, d, _ = lid_size(p)
     title = p.lid_title.strip()
+    caption = p.lid_caption.strip()
     n = len(_qr_modules(p.lid_url)) if p.lid_url.strip() else 0
-    room = d - 2 * LID_MARK_MARGIN - (LID_TITLE_SIZE + LID_MARK_GAP if title else 0)
+    texts = (LID_TITLE_SIZE + LID_MARK_GAP if title else 0) + (LID_CAPTION_SIZE + LID_MARK_GAP if caption else 0)
+    room = d - 2 * LID_MARK_MARGIN - texts
     module = min(2.0, room / n, (w - 2 * LID_MARK_MARGIN) / n) if n else 0.0
     qr = n * module
-    total = qr + (LID_TITLE_SIZE + LID_MARK_GAP if title else 0)
+    total = qr + texts
     y = total / 2  # from the back (+Y) down
     out = {"module": module, "n": n}
     if title:
@@ -644,11 +649,14 @@ def lid_marks_layout(p: BitHolderParams) -> dict:
         y -= LID_TITLE_SIZE + LID_MARK_GAP
     if n:
         out["qr"] = y - qr / 2
+        y -= qr + LID_MARK_GAP
+    if caption:
+        out["caption"] = y - LID_CAPTION_SIZE / 2
     return out
 
 
 def build_lid_marks(p: BitHolderParams):
-    """The QR code and the title inlaid in the lid's top, and the note inlaid in the underside of
+    """The QR code, the title above it and the caption below it inlaid in the lid's top, and the note inlaid in the underside of
     the top (inside, readable when the lid is open: its letters' tops towards the lid's front,
     which is up then), the lid closed: (black, red) lists of solids."""
     lay = lid_marks_layout(p)
@@ -680,6 +688,9 @@ def build_lid_marks(p: BitHolderParams):
         note = extrude(printable_text(p.lid_note.strip(), LID_NOTE_SIZE, align=(Align.CENTER, Align.CENTER)), amount=LID_MARK_DEPTH)
         # Turned over about X: read from below, its top towards -Y (the front, up when open).
         black_solids.append(Pos(0, 0, ceiling) * Rot(180, 0, 0) * Pos(0, 0, -LID_MARK_DEPTH) * note)
+    if "caption" in lay:
+        black_solids.append(Pos(0, 0, z0) * extrude(Pos(0, lay["caption"]) * printable_text(
+            p.lid_caption.strip(), LID_CAPTION_SIZE, align=(Align.CENTER, Align.CENTER)), amount=LID_MARK_DEPTH))
     if "title" in lay:
         red.append(Pos(0, 0, z0) * extrude(Pos(0, lay["title"]) * printable_text(p.lid_title.strip(), LID_TITLE_SIZE,
                                                                                     align=(Align.CENTER, Align.CENTER)),
