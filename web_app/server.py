@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from web_app import pregenerate, progress
 from web_app.model_cache import disk
 from web_app.generators import (
-	apriltag_cube, bin_box, bit_holder, cable_clip, calibration_plate, game_tiles, hole_box, lego_bearing, orifice, pneumatic, powerbank_holder, ring,
+	apriltag_cube, bin_box, bit_holder, bit_holder_handle, cable_clip, calibration_plate, game_tiles, hole_box, lego_bearing, orifice, pneumatic, powerbank_holder, ring,
 	sanding_rack, screwdriver_handle, tolerance_test, transition_adapter,
 )
 
@@ -40,7 +40,7 @@ if not log.handlers:
 def warm_defaults() -> None:
 	"""Build the default model of every generator (with its files), one after another."""
 	for module in (ring, powerbank_holder, apriltag_cube, orifice, cable_clip, pneumatic, game_tiles, calibration_plate, sanding_rack,
-	               transition_adapter, screwdriver_handle, tolerance_test, hole_box, lego_bearing, bin_box, bit_holder):
+	               transition_adapter, screwdriver_handle, bit_holder_handle, tolerance_test, hole_box, lego_bearing, bin_box, bit_holder):
 		try:
 			module.warm()
 		except Exception:
@@ -81,6 +81,7 @@ app.include_router(pneumatic.router, prefix="/api/pneumatic")
 app.include_router(game_tiles.router, prefix="/api/game-tiles")
 app.include_router(transition_adapter.router, prefix="/api/transition-adapter")
 app.include_router(screwdriver_handle.router, prefix="/api/screwdriver-handle")
+app.include_router(bit_holder_handle.router, prefix="/api/bit-holder-handle")
 app.include_router(tolerance_test.router, prefix="/api/tolerance-test")
 app.include_router(hole_box.router, prefix="/api/hole-box")
 app.include_router(lego_bearing.router, prefix="/api/lego-bearing")
