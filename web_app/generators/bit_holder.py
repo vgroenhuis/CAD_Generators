@@ -11,7 +11,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from bit_holder_app.bit_holder_model import (
-	BitHolderParams, build_bit_holder, build_bit_holder_assembled, describe, hinge_axis, label_list, open_angle, validate,
+	BitHolderParams, build_bit_holder, build_bit_holder_assembled, describe, bit_positions, hinge_axis, label_list, open_angle, validate,
 )
 from web_app.exports import download_response, glb_bytes, glb_response, step_bytes, threemf_bytes
 from web_app.model_cache import ModelCache, warm as warm_entry
@@ -33,6 +33,9 @@ def _params(
 	labels: str = Query(DEFAULT.labels, max_length=200),
 	lid_url: str = Query(DEFAULT.lid_url, max_length=300), lid_title: str = Query(DEFAULT.lid_title, max_length=30),
 	lid_note: str = Query(DEFAULT.lid_note, max_length=40), bits: int = Query(DEFAULT.bits),
+	torx_sizes: str = Query(DEFAULT.torx_sizes, max_length=200), hex_sizes: str = Query(DEFAULT.hex_sizes, max_length=200),
+	pair_bits: int = Query(DEFAULT.pair_bits), pair_font_size: float = Query(DEFAULT.pair_font_size),
+	icons: bool = Query(DEFAULT.icons),
 	hole_size: float = Query(DEFAULT.hole_size), hole_depth: float = Query(DEFAULT.hole_depth),
 	hole_relief: float = Query(DEFAULT.hole_relief),
 	bit_length: float = Query(DEFAULT.bit_length), web: float = Query(DEFAULT.web),
@@ -48,9 +51,13 @@ def _params(
 	handle_columns: int = Query(DEFAULT.handle_columns), column_gap: float = Query(DEFAULT.column_gap),
 ) -> BitHolderParams:
 	labels = ", ".join(label_list(BitHolderParams(labels=labels)))  # one cache entry however it's spaced
+	torx_sizes = ", ".join(s.strip() for s in torx_sizes.split(",") if s.strip())
+	hex_sizes = ", ".join(s.strip() for s in hex_sizes.split(",") if s.strip())
 	# Settings that don't matter for this holder take their defaults: one cache entry.
 	if label_depth <= 0:
-		font_size, label_raise = DEFAULT.font_size, DEFAULT.label_raise
+		font_size, label_raise, icons, pair_font_size = DEFAULT.font_size, DEFAULT.label_raise, DEFAULT.icons, DEFAULT.pair_font_size
+	if not torx_sizes and not hex_sizes:
+		pair_bits, pair_font_size = DEFAULT.pair_bits, DEFAULT.pair_font_size
 	if not large_handles:
 		large_diameter = DEFAULT.large_diameter
 	if not small_handles:
@@ -62,7 +69,8 @@ def _params(
 	if not bought:
 		bought_socket, bought_handle, bought_depth = DEFAULT.bought_socket, DEFAULT.bought_handle, DEFAULT.bought_depth
 	p = BitHolderParams(
-		labels=labels, lid_url=lid_url.strip(), lid_title=lid_title.strip(), lid_note=lid_note.strip(), bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
+		labels=labels, torx_sizes=torx_sizes, hex_sizes=hex_sizes, pair_bits=pair_bits, pair_font_size=pair_font_size, icons=icons,
+		lid_url=lid_url.strip(), lid_title=lid_title.strip(), lid_note=lid_note.strip(), bits=bits, hole_size=hole_size, hole_depth=hole_depth, hole_relief=hole_relief, bit_length=bit_length, web=web,
 		lid_thickness=lid_thickness, lid_wall=lid_wall, hinge_pin=hinge_pin, pin_fit=pin_fit, pin_play=pin_play, font_size=font_size, label_depth=label_depth, label_raise=label_raise, large_handles=large_handles,
 		large_diameter=large_diameter, small_handles=small_handles, small_diameter=small_diameter,
 		handle_clearance=handle_clearance, handle_depth=handle_depth, bought=bought, bought_socket=bought_socket,
@@ -86,7 +94,7 @@ def _file(p: BitHolderParams, kind: str) -> bytes:
 
 
 def _filename(p: BitHolderParams, ext: str) -> str:
-	return f"bit_holder_{len(label_list(p))}x{p.bits}.{ext}"
+	return f"bit_holder_{len(bit_positions(p))}_bits.{ext}"
 
 
 def warm() -> None:

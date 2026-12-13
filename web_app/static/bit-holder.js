@@ -6,13 +6,14 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder";
-const FIELDS = ["handle_columns", "column_gap", "bits", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
+const FIELDS = ["handle_columns", "column_gap", "bits", "pair_bits", "pair_font_size", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
 	"handle_clearance", "handle_depth", "bought", "bought_socket", "bought_handle", "bought_depth", "lid_thickness", "lid_wall",
 	"hinge_pin", "pin_fit", "pin_play", "font_size", "label_depth", "label_raise", "web"];
-const INTEGER_FIELDS = ["bits", "large_handles", "small_handles", "bought", "handle_columns"];
+const INTEGER_FIELDS = ["bits", "pair_bits", "large_handles", "small_handles", "bought", "handle_columns"];
 const SIGNED_FIELDS = ["pin_fit", "pin_play"];  // may be negative
 const labelsInput = document.getElementById("labels");
-const TEXT_FIELDS = ["lid_url", "lid_title", "lid_note"];  // free text, may be empty
+const TEXT_FIELDS = ["torx_sizes", "hex_sizes", "lid_url", "lid_title", "lid_note"];  // free text, may be empty
+const iconsInput = document.getElementById("icons");
 const assembledInput = document.getElementById("assembled_view");
 const openInput = document.getElementById("lid_open");
 const openValue = document.getElementById("lid_open_value");
@@ -93,7 +94,7 @@ function parseNumber(text, signed) {
 }
 
 function readParams() {
-	const params = { labels: labelsInput.value };
+	const params = { labels: labelsInput.value, icons: iconsInput.checked };
 	for (const id of TEXT_FIELDS) params[id] = document.getElementById(id).value;
 	for (const id of FIELDS) {
 		const value = parseNumber(document.getElementById(id).value, SIGNED_FIELDS.includes(id));
@@ -240,6 +241,7 @@ for (const id of TEXT_FIELDS) {
 labelsInput.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") onGenerate();
 });
+iconsInput.addEventListener("change", onGenerate);
 assembledInput.addEventListener("change", () => {
 	updateOpen();
 	onGenerate();
@@ -252,6 +254,7 @@ document.getElementById("reset-btn").addEventListener("click", () => {
 	if (!startDefaults) return;
 	for (const id of FIELDS) document.getElementById(id).value = String(startDefaults[id]);
 	labelsInput.value = startDefaults.labels;
+	iconsInput.checked = startDefaults.icons;
 	for (const id of TEXT_FIELDS) document.getElementById(id).value = startDefaults[id] ?? "";
 	history.replaceState(null, "", location.pathname);
 	onGenerate();
@@ -264,6 +267,7 @@ loadDefaults(API)
 		const fromUrl = new URLSearchParams(location.search);
 		for (const id of FIELDS) document.getElementById(id).value = String(defaults[id]);
 		labelsInput.value = fromUrl.has("labels") ? fromUrl.get("labels") : defaults.labels;
+		iconsInput.checked = fromUrl.has("icons") ? fromUrl.get("icons") === "true" : defaults.icons;
 		for (const id of TEXT_FIELDS) document.getElementById(id).value = fromUrl.has(id) ? fromUrl.get(id) : (defaults[id] ?? "");
 		updateOpen();
 		for (const id of FIELDS) {

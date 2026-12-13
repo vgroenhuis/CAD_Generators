@@ -2,7 +2,11 @@
     Bit holder: a stand for 1/4" (6.35 mm) hex bits and the screwdrivers that take them.
 
     The bits stand upright in a grid, a row per size (front to back; the first size at the
-    back), the size's label engraved at both ends of the row. The base under the bits is as
+    back), the size's label engraved at both ends of the row, a screw head's icon (slotted,
+    Phillips, Pozidriv) at both ends outside them. In front of them two framed rows: torx bits,
+    and hex bits in front (`pair_bits` per size, the smallest left), each size's bits framed
+    together with its label under them, the row marked by its icon only (the hex row's at its
+    left only). The base under the bits is as
     high as the screwdriver block, so the bits' tops are level with it. A lid hinged along the back edge
     covers them: it opens upwards, swinging back over the hinge, and rests open (leaning back
     on a ledge behind the hinge, about 110 degrees open). Beside the bits (to the right) a
@@ -18,7 +22,7 @@
             deep; their flats face their neighbours in the row), `web` between neighbours, with
             a round relief (`hole_relief` across) at each corner, as in the Screwdriver Handle's
             socket: a printed hexagon's corners come out rounded and a bit's are sharp;
-          - the sizes' labels (`labels`), engraved, filled by a separate body (for a second
+          - the sizes' labels (`labels`), icons and frames, engraved, filled by a separate body (for a second
             colour; optional) that stands `label_raise` above the top;
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
           - the screwdriver block, as high as its deepest hole needs (and the bits' part as
@@ -39,11 +43,11 @@ import math
 from dataclasses import dataclass
 
 from build123d import (
-    Align, Box, Circle, Color, Compound, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
-    RegularPolygon, Rot, export_step, extrude,
+    Align, Box, Circle, Color, Compound, Kind, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
+    RegularPolygon, Rot, export_step, extrude, offset,
 )
 
-from cad_common.text import printable_text
+from cad_common.text import min_font_size, printable_text
 
 BASE_COLOUR = Color(0.35, 0.55, 0.82)
 LID_COLOUR = Color(0.95, 0.95, 0.95)  # white: the QR code needs a light background
@@ -70,7 +74,12 @@ CORNER = 4.0  # mm, the base's vertical corners
 @dataclass
 class BitHolderParams:
     labels: str = "SL4, SL3, PZ2, PZ1, PH3, PH2, PH1, PH0, PH00"  # the sizes, a row each
-    bits: int = 8  # per size
+    bits: int = 10  # per size
+    torx_sizes: str = "T10, T15, T20, T25, T30"  # a framed row in front of them, from left to right ("": none)
+    hex_sizes: str = "1.5, 2, 2.5, 3, 4, 5, 6"  # the front row, from left to right ("": none)
+    pair_bits: int = 2  # per size in the torx and hex rows
+    pair_font_size: float = 5.0  # mm, their labels (under each size's bits, in a frame with them)
+    icons: bool = True  # a screw head's icon at both ends of each row (slotted, Phillips, Pozidriv, torx; hex: left only)
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
     hole_relief: float = 0.4  # mm, round reliefs at the holes' corners (across; 0: none): bits' corners are sharp, printed ones round
@@ -103,8 +112,30 @@ class BitHolderParams:
 
 # ---- layout ---------------------------------------------------------------------------------
 
+ICON_GAP = 1.5  # mm between a row's icon and its label
+FRAME_LINE = 0.8  # mm, the frames' lines (two 0.4 mm lines)
+FRAME_GAP = 0.8  # mm between a frame and its holes and label
+FRAME_SPACING = 1.2  # mm between neighbouring frames (at least: a row's frames are spread over its width)
+FRAME_CORNER = 1.5  # mm
+PAIR_LABEL_GAP = 1.0  # mm between a framed group's holes and its label below them
+
+
 def label_list(p: BitHolderParams) -> list[str]:
     return [s.strip() for s in p.labels.split(",") if s.strip()]
+
+
+def _split(s: str) -> list[str]:
+    return [t.strip() for t in s.split(",") if t.strip()]
+
+
+def icon_kind(label: str) -> str | None:
+    """The screw head's icon for a size's label (by its letters), or None."""
+    s = label.upper()
+    for prefix, kind in (("PZ", "pozidriv"), ("PH", "phillips"), ("SL", "slotted"), ("TX", "torx"), ("T", "torx"),
+                         ("HEX", "hex"), ("H", "hex")):
+        if s.startswith(prefix):
+            return kind
+    return None
 
 
 def hole_corners(p: BitHolderParams) -> float:
@@ -120,30 +151,126 @@ def pitch_y(p: BitHolderParams) -> float:
     return hole_corners(p) + p.web
 
 
-def _text(p: BitHolderParams, s: str):
-    return printable_text(s, p.font_size, align=(Align.MIN, Align.CENTER))
+def _text(p: BitHolderParams, s: str, size: float | None = None, align=(Align.MIN, Align.CENTER)):
+    return printable_text(s, size or p.font_size, align=align)
 
 
-def label_width(p: BitHolderParams) -> float:
-    """Room for the labels, their gap to the bits included (0 without labels)."""
-    if p.label_depth <= 0:
-        return 0.0
-    return max(_text(p, s).bounding_box().max.X for s in label_list(p)) + LABEL_GAP
+_WIDTHS: dict = {}
 
 
-def label_sides(p: BitHolderParams) -> int:
-    """The labels at both ends of a row (none without labels)."""
-    return 2 if p.label_depth > 0 else 0
+def _text_width(s: str, size: float) -> float:
+    key = (s, size)
+    if key not in _WIDTHS:
+        _WIDTHS[key] = printable_text(s, size, align=(Align.MIN, Align.CENTER)).bounding_box().size.X
+    return _WIDTHS[key]
+
+
+def labelled(p: BitHolderParams) -> bool:
+    return p.label_depth > 0
+
+
+def pair_rows(p: BitHolderParams) -> list[tuple[str, list[str]]]:
+    """The framed rows in front (from the back): (icon, sizes from left to right)."""
+    return [(kind, sizes) for kind, sizes in (("torx", _split(p.torx_sizes)), ("hex", _split(p.hex_sizes))) if sizes]
+
+
+_LAYOUTS: dict = {}
+
+
+def layout(p: BitHolderParams) -> dict:
+    """Where everything under the lid goes, the lid centred on the origin:
+      rows: per row (from the back) a dict with 'holes' [(x, y)], 'icons' [(kind, x, y)],
+            'texts' [(text, x, y, size, align)] and 'frames' [(x0, x1, y0, y1)];
+      w, d: the lid's outside width and depth."""
+    key = tuple(vars(p).values())
+    if key in _LAYOUTS:
+        return _LAYOUTS[key]
+    lab = labelled(p)
+    hc = hole_corners(p)
+    icon = p.font_size if lab and p.icons else 0.0
+    icon_gap = ICON_GAP if icon else 0.0
+    names = label_list(p)
+    text_w = max((_text_width(s, p.font_size) for s in names), default=0.0) if lab else 0.0
+    # The plain rows: icon, label, the bits, the label again, the icon again.
+    left_w = icon + icon_gap + text_w + LABEL_GAP if lab else 0.0
+    grid_w = (p.bits - 1) * pitch_x(p) + p.hole_size
+    plain_w = left_w + grid_w + (LABEL_GAP + text_w + icon_gap + icon if lab else 0.0) if names else 0.0
+    # The framed rows: the icon, then per size a group of bits, framed with its label below.
+    pairs = pair_rows(p)
+    group_in = (p.pair_bits - 1) * pitch_x(p) + p.hole_size + p.hole_relief
+    pair_left = icon + LABEL_GAP if icon else 0.0
+    frame = FRAME_LINE + FRAME_GAP if lab else 0.0
+    spacing = FRAME_SPACING if lab else p.web + p.hole_relief
+
+    def group_w(sizes):
+        widest = max((_text_width(s, p.pair_font_size) for s in sizes), default=0.0) if lab else 0.0
+        return max(group_in, widest) + 2 * frame
+
+    def right_icon(kind):  # the hex row has its icon on the left only
+        return kind != "hex"
+
+    W = max([plain_w] + [pair_left * (1 + right_icon(k)) + len(sz) * group_w(sz) + (len(sz) - 1) * spacing for k, sz in pairs])
+    rows = []
+    y = 0.0  # from the back (the top of the content) down
+    for i, s in enumerate(names):
+        yc = -(hc / 2 + i * pitch_y(p))
+        x0 = left_w
+        texts = []
+        if lab:
+            texts = [(s, icon + icon_gap, yc, p.font_size, (Align.MIN, Align.CENTER)),
+                     (s, W - icon - icon_gap, yc, p.font_size, (Align.MAX, Align.CENTER))]  # right-aligned
+        kind = icon_kind(s)
+        icons = []
+        if icon and kind:
+            icons = [(kind, icon / 2, yc), (kind, W - icon / 2, yc)]  # the right ones in a column at the edge
+        rows.append({"holes": [(x0 + p.hole_size / 2 + j * pitch_x(p), yc) for j in range(p.bits)],
+                     "icons": icons, "texts": texts, "frames": []})
+        y = yc - hc / 2
+    for k, (kind, sizes) in enumerate(pairs):
+        top = y - (spacing if k else (p.web + p.hole_relief) if names else 0.0)
+        hole_band = hc + p.hole_relief
+        yc = top - frame - hole_band / 2
+        ly = yc - hole_band / 2 - PAIR_LABEL_GAP - p.pair_font_size / 2
+        bottom = (ly - p.pair_font_size / 2 - frame) if lab else (yc - hole_band / 2)
+        gw = group_w(sizes)
+        n = len(sizes)
+        span = W - pair_left * (1 + right_icon(kind))  # for the groups
+        gap = (span - n * gw) / (n - 1) if n > 1 else 0.0
+        x = pair_left if n > 1 else pair_left + (span - gw) / 2
+        holes, texts, frames = [], [], []
+        for s in sizes:
+            xc = x + gw / 2
+            holes += [(xc + (j - (p.pair_bits - 1) / 2) * pitch_x(p), yc) for j in range(p.pair_bits)]
+            if lab:
+                texts.append((s, xc, ly, p.pair_font_size, (Align.CENTER, Align.CENTER)))
+                frames.append((x, x + gw, bottom, top))
+            x += gw + gap
+        ym = (top + bottom) / 2
+        icons = [(kind, icon / 2, ym)] + ([(kind, W - icon / 2, ym)] if right_icon(kind) else []) if icon else []
+        rows.append({"holes": holes, "icons": icons,
+                     "texts": texts, "frames": frames})
+        y = bottom
+    D = -y
+    w = 2 * (p.lid_wall + MARGIN) + W
+    d = 2 * (p.lid_wall + MARGIN) + D
+    ox, oy = -w / 2 + p.lid_wall + MARGIN, d / 2 - p.lid_wall - MARGIN
+    for r in rows:
+        r["holes"] = [(ox + a, oy + b) for a, b in r["holes"]]
+        r["icons"] = [(k, ox + a, oy + b) for k, a, b in r["icons"]]
+        r["texts"] = [(t, ox + a, oy + b, sz, al) for t, a, b, sz, al in r["texts"]]
+        r["frames"] = [(ox + a0, ox + a1, oy + b0, oy + b1) for a0, a1, b0, b1 in r["frames"]]
+    out = {"rows": rows, "w": w, "d": d}
+    if len(_LAYOUTS) > 64:
+        _LAYOUTS.clear()
+    _LAYOUTS[key] = out
+    return out
 
 
 def lid_size(p: BitHolderParams) -> tuple[float, float, float]:
     """The lid's outside: width (X), depth (Y) and height over the base (Z)."""
-    grid_w = (p.bits - 1) * pitch_x(p) + p.hole_size
-    grid_d = (len(label_list(p)) - 1) * pitch_y(p) + hole_corners(p)
-    w = 2 * (p.lid_wall + MARGIN) + label_sides(p) * label_width(p) + grid_w
-    d = 2 * (p.lid_wall + MARGIN) + grid_d
+    lay = layout(p)
     h = p.bit_length - p.hole_depth + LID_GAP + p.lid_thickness
-    return w, d, h
+    return lay["w"], lay["d"], h
 
 
 def base_height(p: BitHolderParams) -> float:
@@ -151,12 +278,9 @@ def base_height(p: BitHolderParams) -> float:
     return max(FLOOR + p.hole_depth, block_height(p))
 
 
-def bit_positions(p: BitHolderParams) -> list[list[tuple[float, float]]]:
-    """Per size (the first at the back), its holes' centres. The lid is centred on the origin."""
-    w, d, _ = lid_size(p)
-    x0 = -w / 2 + p.lid_wall + MARGIN + label_width(p) + p.hole_size / 2
-    y0 = d / 2 - p.lid_wall - MARGIN - hole_corners(p) / 2
-    return [[(x0 + j * pitch_x(p), y0 - i * pitch_y(p)) for j in range(p.bits)] for i in range(len(label_list(p)))]
+def bit_positions(p: BitHolderParams) -> list[tuple[float, float]]:
+    """Every bit hole's centre."""
+    return [h for r in layout(p)["rows"] for h in r["holes"]]
 
 
 def knuckle_radius(p: BitHolderParams) -> float:
@@ -264,10 +388,19 @@ def handle_layout(p: BitHolderParams) -> list[tuple[str, float, float, float, fl
 
 def validate(p: BitHolderParams) -> None:
     names = label_list(p)
-    if not 1 <= len(names) <= 30:
-        raise ValueError("Give between 1 and 30 sizes (labels), separated by commas.")
+    if not len(names) <= 30:
+        raise ValueError("Give at most 30 sizes (labels), separated by commas.")
     if any(len(s) > 8 for s in names):
         raise ValueError("A label can be at most 8 characters long.")
+    for what, sizes in (("torx", _split(p.torx_sizes)), ("hex", _split(p.hex_sizes))):
+        if len(sizes) > 20:
+            raise ValueError(f"Give at most 20 {what} sizes.")
+        if any(len(s) > 5 for s in sizes):
+            raise ValueError(f"A {what} size's label can be at most 5 characters long.")
+    if not names and not pair_rows(p):
+        raise ValueError("Give at least one size (a row of bits).")
+    if not 1 <= p.pair_bits <= 10:
+        raise ValueError("The bits per torx and hex size must be between 1 and 10.")
     if not 1 <= p.bits <= 40:
         raise ValueError("The number of bits per size must be between 1 and 40.")
     if not 3 <= p.hole_size <= 20:
@@ -290,6 +423,9 @@ def validate(p: BitHolderParams) -> None:
     if p.label_depth > 0:
         if not 2.5 <= p.font_size <= 15:
             raise ValueError("The font size must be between 2.5 and 15 mm.")
+        if pair_rows(p) and not min_font_size() <= p.pair_font_size <= 15:
+            raise ValueError(f"The torx and hex sizes' font must be between {min_font_size():.1f} mm (thinner strokes "
+                             "don't print) and 15 mm.")
         if p.font_size > pitch_y(p):
             raise ValueError(f"The font size can be at most {pitch_y(p):.1f} mm (the rows' spacing).")
         if not 0.2 <= p.label_depth <= p.hole_depth:
@@ -360,14 +496,49 @@ def _bit_hole(p: BitHolderParams, x: float, y: float):
     return hole
 
 
+def _icon(kind: str, size: float):
+    """A screw head's icon, `size` across, centred on the origin: what is filled (in the labels'
+    colour) as a face."""
+    r = size / 2
+    if kind in ("slotted", "phillips", "pozidriv"):
+        icon = Circle(r)
+        if kind == "slotted":
+            return icon - Rectangle(0.72 * size, 0.2 * size)
+        arm, t = 0.66 * size, 0.22 * size
+        icon = icon - Rectangle(arm, t) - Rectangle(t, arm)
+        if kind == "pozidriv":
+            for a in (45, -45):
+                icon = icon - Rot(0, 0, a) * Rectangle(0.64 * size, 0.09 * size)
+        return icon
+    line = 0.13 * size
+    if kind == "hex":
+        return RegularPolygon(r, 6) - RegularPolygon(r - line / math.cos(math.pi / 6), 6)
+    # torx: a disc with the six-lobed socket cut out (a lobe pointing up), like the reference
+    # icon: a smooth star, its radius between 0.49 r (valleys) and 0.83 r (tips)
+    pts = []
+    for k in range(240):
+        t = 2 * math.pi * k / 240
+        c = math.cos(6 * (t - math.pi / 2))
+        rad = r * (0.66 + 0.17 * c)
+        pts.append((rad * math.cos(t), rad * math.sin(t)))
+    return Circle(r) - Polygon(*pts, align=None)
+
+
+def _frame(x0: float, x1: float, y0: float, y1: float):
+    return (_rounded(x0, x1, y0, y1, FRAME_CORNER)
+            - _rounded(x0 + FRAME_LINE, x1 - FRAME_LINE, y0 + FRAME_LINE, y1 - FRAME_LINE, FRAME_CORNER - FRAME_LINE))
+
+
 def _labels(p: BitHolderParams):
-    """Each row's label at both ends: left of its first bit and right of its last."""
-    w, _, _ = lid_size(p)
-    x = -w / 2 + p.lid_wall + MARGIN
+    """What is engraved and filled: the plain rows' labels at both ends (the icon before the left
+    one), the framed rows' icon and per size its label under its bits, framed with them."""
     out = []
-    for s, row in zip(label_list(p), bit_positions(p)):
-        out.append(Pos(x, row[0][1]) * _text(p, s))
-        out.append(Pos(row[-1][0] + p.hole_size / 2 + LABEL_GAP, row[0][1]) * _text(p, s))
+    for r in layout(p)["rows"]:
+        for kind, x, y in r["icons"]:
+            out.append(Pos(x, y) * _icon(kind, p.font_size))
+        for t, x, y, size, align in r["texts"]:
+            out.append(Pos(x, y) * printable_text(t, size, align=align))
+        out += [_frame(*f) for f in r["frames"]]
     return out
 
 
@@ -405,7 +576,7 @@ def build_base(p: BitHolderParams):
     # The bit holes and the labels last, in one cut: the many small faces they add would slow
     # every boolean after them. The holes are one tool, copied.
     hole = Pos(0, 0, hb - p.hole_depth) * extrude(_bit_hole(p, 0, 0), amount=p.hole_depth + 1)
-    tools = [Pos(x, y, 0) * hole for row in bit_positions(p) for x, y in row]
+    tools = [Pos(x, y, 0) * hole for x, y in bit_positions(p)]
     filling = None
     if p.label_depth > 0:
         text = _labels(p)
@@ -518,7 +689,7 @@ def build_lid_marks(p: BitHolderParams):
 def build_bits(p: BitHolderParams):
     """Plain hexagonal bits in every hole, for the page's assembled view (not in the files)."""
     return [Pos(0, 0, base_height(p) - p.hole_depth) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length)
-            for row in bit_positions(p) for x, y in row]
+            for x, y in bit_positions(p)]
 
 
 def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
@@ -583,7 +754,13 @@ def describe(p: BitHolderParams) -> str:
     ncols = len({round(hh[1], 3) for hh in holes})
     handles = (f" Beside them, level with the bits' base ({base_height(p):g} mm high), a block for " + ", ".join(parts)
                + f", in {ncols} column{'s' if ncols != 1 else ''} (from the back: bought, large, small)." if parts else "")
-    return (f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits = {len(names) * p.bits} bits, a row per size (labelled at both ends), in hexagonal holes "
+    rows = []
+    if names:
+        rows.append(f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits, a row per size (labelled at both ends)")
+    for kind, sizes in pair_rows(p):
+        rows.append(f"{len(sizes)} {kind} size{'s' if len(sizes) != 1 else ''} x {p.pair_bits} in a row in front "
+                    f"(smallest left, each size framed with its label under its bits)")
+    return (f"{len(bit_positions(p))} bits: " + "; ".join(rows) + f". In hexagonal holes "
             f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
             f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
             f"The base is {right - left:.0f} x {back - front:.0f} mm. Hinge pin: a {p.hinge_pin:g} mm rod "

@@ -64,7 +64,7 @@
 		<div class="controls">
 			<h3>Bits (under the lid)</h3>
 			<label for="labels">Sizes (one row each)</label>
-			<input type="text" autocomplete="off" id="labels" title="The sizes' labels, separated by commas; each gets a row of bits, the first at the back.">
+			<input type="text" autocomplete="off" id="labels" title="The sizes' labels, separated by commas; each gets a row of bits, the first at the back. SL, PH, PZ, T and H(EX) sizes get a screw head icon.">
 			<div class="row">
 				<div><label for="bits">Bits per size</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="bits" title="How many bits of each size."></div>
@@ -81,6 +81,19 @@
 				<div><label for="hole_relief">Corner reliefs (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="hole_relief" title="Round reliefs at the hex holes' corners, this wide: a printed hexagon's corners come out rounded and a bit's are sharp, so without them the bits sit too tight. 0: none."></div>
 				<div></div>
+			</div>
+			<label class="check" style="margin-top:12px"><input type="checkbox" id="icons"> Screw head icons (at the rows' ends)</label>
+
+			<h4>Torx and hex (framed rows in front)</h4>
+			<label for="torx_sizes">Torx sizes (left to right)</label>
+			<input type="text" autocomplete="off" id="torx_sizes" title="A row in front of the others, separated by commas, from left to right (smallest left); per size a few bits framed with the size's label under them. Empty: no torx row.">
+			<label for="hex_sizes">Hex sizes (left to right)</label>
+			<input type="text" autocomplete="off" id="hex_sizes" title="The front row, separated by commas, from left to right (smallest left). Empty: no hex row.">
+			<div class="row">
+				<div><label for="pair_bits">Bits per size</label>
+				<input type="text" inputmode="numeric" autocomplete="off" id="pair_bits" title="How many bits of each torx and hex size, side by side in their frame."></div>
+				<div><label for="pair_font_size">Font (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="pair_font_size" title="The torx and hex sizes' labels, under their bits (at least 4.2 mm: thinner strokes don't print)."></div>
 			</div>
 
 			<h3>Screwdriver handles (not covered)</h3>
@@ -155,7 +168,7 @@
 			</div>
 			<div class="row">
 				<div><label for="font_size">Font (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="font_size" title="The labels' height."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="font_size" title="The rows' labels' height (and their icons')."></div>
 				<div><label for="label_depth">Label depth (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="label_depth" title="Engraved, and filled by a separate body for a second colour; 0: no labels."></div>
 			</div>
