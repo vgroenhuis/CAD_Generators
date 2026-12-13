@@ -16,8 +16,8 @@
 
     The outside is the Screwdriver Handle's diamond knurl, here from the bottom (which starts in
     the knurl's groove all round, so the first row of diamonds is whole and the flat bottom holds
-    on to the bed) up to a smooth collar at the top (the knurl ends in a groove there too), a
-    rounded top edge (or a taper to a narrower tip). Printed upright, socket up: no supports (the
+    on to the bed) up to the rounded top edge (or a taper to a narrower tip), where it ends in a
+    groove too; the top edge is as wide as the groove, so the top doesn't stand out. Printed upright, socket up: no supports (the
     socket's floors face up).
 
     With `cap` (on by default), a flattened dome (`cap_height` high, as wide as the handle) is
@@ -42,7 +42,7 @@ from build123d import (
 )
 
 from screwdriver_handle_app.screwdriver_handle_model import (
-    BIT_COLOUR, COLLAR_TOP, MIN_WALL, SOCKET_CHAMFER, TAPER_COLLAR, TIP_ROUND, TOP_ROUND, _hex,
+    BIT_COLOUR, MIN_WALL, SOCKET_CHAMFER, TAPER_COLLAR, TIP_ROUND, TOP_ROUND, _hex,
     _outer_rings, screw_bit,
 )
 
@@ -55,6 +55,7 @@ HEAD_D = 7.0  # mm, a cheese head M4's head (ISO 1207 / ISO 14580)
 HEAD_K = 2.6  # mm, its height
 COUNTERBORE = 7.6  # mm, the counterbore for the head
 HEAD_SINK = 0.3  # mm, the head's top below the dome's top
+KNURL_TOP_GAP = 0.5  # mm of smooth collar between the knurl and the rounded top edge
 HOLE_SPARE = 2.0  # mm of pilot hole beyond the bolt's tip
 DOME_SHAPE = 3.0  # superellipse exponent of the cap's profile (2: an elliptic dome; higher: flatter)
 # The bought holder (as measured): a round steel tube with a 1/4" hex shank.
@@ -100,7 +101,7 @@ class Layout:
 def layout(p: HolderHandleParams) -> Layout:
     bore_bottom = p.length - p.bore_depth
     return Layout(bore_bottom - p.hex_depth, bore_bottom, p.length, 0.0,
-                  p.length - (p.taper_length + TAPER_COLLAR if p.taper_length > 0 else COLLAR_TOP))
+                  p.length - (p.taper_length + TAPER_COLLAR if p.taper_length > 0 else TOP_ROUND + KNURL_TOP_GAP))
 
 
 def hex_radius(p: HolderHandleParams) -> float:

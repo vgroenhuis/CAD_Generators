@@ -298,9 +298,10 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
     rounded top edge and, between knurl[0] and knurl[1], a diamond knurl. With top_round None (the
     cap's flange): a plain disc from start to length, knurled all the way when knurl is given.
     radius: the outermost radius (default: the handle's). full_diamonds: the knurl starts and ends
-    in a groove all round (reached from the collars by 45 degree steps), so its first and last
-    rows are whole diamonds, not halves cut off by the collars (needs knurl[0] - knurl_depth above
-    start, or knurl[0] at start: then the bottom face is as wide as the groove)."""
+    in a groove all round, so its first and last rows are whole diamonds, not halves cut off by
+    the collars: a 45 degree step up from the bottom collar (needs knurl[0] - knurl_depth above
+    start; with knurl[0] at start the bottom face is as wide as the groove), and at the top the
+    collar and the rounded edge (or taper) as wide as the groove."""
     r = radius or p.diameter / 2
     m = p.knurl_count
     n = 2 * m * max(1, round(SEGMENTS / (2 * m)))  # a multiple of the knurl's points per ring
@@ -327,13 +328,14 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
             edge = full and b in (0, rows)  # in the groove all round
             rings.append((k0 + (k1 - k0) * b / rows,
                           [r if (a + b) % 2 and not edge else r - p.knurl_depth for a in range(2 * m)]))
-        if full:
-            smooth(k1 + p.knurl_depth, r)
+        # (at the top the collar and the rounded edge then stay at the groove's radius: below)
     if top_round is None:
         if not (knurled and knurl[1] >= length):
             smooth(length, r)
     else:
-        _top_edge(p, r, length, top_round, smooth)
+        # With full diamonds the knurl's top groove runs straight into the top edge, so the top
+        # isn't wider than the knurl's grooves.
+        _top_edge(p, r - p.knurl_depth if knurled and full_diamonds else r, length, top_round, smooth)
 
     def point(ring, i) -> Vector:
         z, radii = ring
