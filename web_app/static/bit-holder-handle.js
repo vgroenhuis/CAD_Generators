@@ -7,7 +7,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder-handle";
 const NUMBER_FIELDS = ["diameter", "length", "taper_length", "tip_diameter", "knurl_depth", "knurl_count",
-	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief"];
+	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief", "bottom_chamfer"];
 const INTEGER_FIELDS = ["knurl_count"];
 const inputs = Object.fromEntries(NUMBER_FIELDS.map((id) => [id, document.getElementById(id)]));
 const generateBtn = document.getElementById("generate-btn");

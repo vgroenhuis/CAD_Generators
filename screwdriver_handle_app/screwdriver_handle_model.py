@@ -293,11 +293,12 @@ def _top_edge(p: HandleParams, r: float, length: float, top_round: float, smooth
 
 
 def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[float, float] | None,
-                 top_round: float | None, radius: float | None = None) -> Part:
+                 top_round: float | None, radius: float | None = None, bottom_chamfer: float = 0.0) -> Part:
     """The handle's outside from z = start up, as one polyhedron: smooth (many-sided) collars, a
     rounded top edge and, between knurl[0] and knurl[1], a diamond knurl. With top_round None (the
     cap's flange): a plain disc from start to length, knurled all the way when knurl is given.
-    radius: the outermost radius (default: the handle's)."""
+    radius: the outermost radius (default: the handle's). bottom_chamfer: a 45 degree chamfer of
+    this size on the bottom edge (it must end below the knurl)."""
     r = radius or p.diameter / 2
     m = p.knurl_count
     n = 2 * m * max(1, round(SEGMENTS / (2 * m)))  # a multiple of the knurl's points per ring
@@ -307,7 +308,10 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
     def smooth(z: float, radius: float) -> None:
         rings.append((z, [radius] * n))
 
-    if not (knurled and knurl[0] <= start):
+    if bottom_chamfer > 0:
+        smooth(start, r - bottom_chamfer)
+        smooth(start + bottom_chamfer, r)
+    elif not (knurled and knurl[0] <= start):
         smooth(start, r)
     first_knurl = rows = None
     if knurled:

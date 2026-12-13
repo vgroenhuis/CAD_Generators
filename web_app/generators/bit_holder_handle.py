@@ -32,7 +32,7 @@ def _params(
 	knurl_count: int = Query(...),
 	bore_diameter: float = Query(...), bore_depth: float = Query(...),
 	hex_size: float = Query(...), hex_depth: float = Query(...), hex_reliefs: bool = Query(DEFAULT.hex_reliefs),
-	hex_relief: float = Query(DEFAULT.hex_relief),
+	hex_relief: float = Query(DEFAULT.hex_relief), bottom_chamfer: float = Query(DEFAULT.bottom_chamfer),
 ) -> HolderHandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
@@ -43,7 +43,7 @@ def _params(
 	if bore_depth == 0:
 		bore_diameter = DEFAULT.bore_diameter
 	p = HolderHandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count,
-	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief)
+	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, bottom_chamfer)
 	try:
 		validate(p)
 	except ValueError as exc:

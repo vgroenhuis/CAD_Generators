@@ -15,8 +15,8 @@
     size, so 6.60 mm across flats grips a 6.35 mm (1/4") shank.
 
     The outside is the Screwdriver Handle's: a diamond knurl between smooth collars, a rounded top
-    edge (or a taper to a narrower tip) and a flat bottom without a chamfer, which holds on to the
-    bed. Printed upright, socket up: no supports (the socket's floors face up).
+    edge (or a taper to a narrower tip), and a flat bottom whose edge is chamfered at 45 degrees
+    (`bottom_chamfer`), so it isn't sharp in the hand. Printed upright, socket up: no supports (the socket's floors face up).
 
     Can also be run standalone:  python bit_holder_handle_model.py --out handle.step
 """
@@ -62,6 +62,7 @@ class HolderHandleParams:
     hex_depth: float = 26.0  # the 25 mm shank, and 1 mm to spare at its end
     hex_reliefs: bool = False  # round reliefs at the hex socket's corners (off: the tightest fit)
     hex_relief: float = 0.4  # their diameter
+    bottom_chamfer: float = 1.0  # 45 degrees, on the bottom edge (0: a sharp edge)
 
 
 @dataclass
@@ -112,6 +113,8 @@ def validate(p: HolderHandleParams) -> None:
     if p.bore_depth > 0 and not 2 * hex_radius(p) + 0.4 <= p.bore_diameter <= 40:
         raise ValueError(f"The round bore must be wider than the hex socket's corners: between "
                          f"{2 * hex_radius(p) + 0.4:.2f} and 40 mm.")
+    if not 0 <= p.bottom_chamfer <= COLLAR_BOTTOM - 0.5:
+        raise ValueError(f"The bottom chamfer must be between 0 and {COLLAR_BOTTOM - 0.5:g} mm.")
     r = p.diameter / 2
     grip = r - (p.knurl_depth if p.knurl else 0)  # the knurl's grooves
     widest = max(hex_radius(p), p.bore_diameter / 2 if p.bore_depth > 0 else 0)
@@ -142,8 +145,10 @@ def validate(p: HolderHandleParams) -> None:
 def build_handle(p: HolderHandleParams) -> Part:
     validate(p)
     lay = layout(p)
-    # The outside as one polyhedron from the bed up: no chamfer at the bottom.
-    body = _outer_rings(p, 0.0, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND)
+    # The outside as one polyhedron from the bed up, its bottom edge chamfered (45 degrees: no
+    # supports, and not sharp in the hand).
+    body = _outer_rings(p, 0.0, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND,
+                        bottom_chamfer=p.bottom_chamfer)
     tools = [_hex(p.hex_size, lay.hex_bottom, lay.bore_bottom + 0.01)]
     # Optional round reliefs centred on the hex socket's corners: a printed hexagon's corners
     # come out rounded, and the shank's are sharp (without them the fit is tighter).
@@ -206,7 +211,8 @@ def describe(p: HolderHandleParams) -> str:
     lay = layout(p)
     text = (f"Handle Ø{p.diameter:g} x {lay.length:g} mm, "
             f"{'diamond knurl' if p.knurl and p.knurl_depth > 0 else 'smooth'}"
-            f"{f', the top {p.taper_length:g} mm tapered to Ø{p.tip_diameter:g} mm' if p.taper_length > 0 else ''}. ")
+            f"{f', the top {p.taper_length:g} mm tapered to Ø{p.tip_diameter:g} mm' if p.taper_length > 0 else ''}"
+            f"{f', bottom edge chamfered {p.bottom_chamfer:g} mm' if p.bottom_chamfer > 0 else ''}. ")
     if p.bore_depth > 0:
         out = HOLDER_TUBE - p.bore_depth
         text += (f"Round bore Ø{p.bore_diameter:g} mm, {p.bore_depth:g} mm deep: the holder's {HOLDER_TUBE:g} mm tube "
