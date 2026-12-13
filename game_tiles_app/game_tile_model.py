@@ -86,7 +86,7 @@ class TileParams:
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
     mask_fill: float = 0.3  # mask holder only: the chance that a cell of an example mask is left solid (no hole)
     tag_cubes: bool = False  # laser demo set only: each holder on an AprilTag cube (LASER_SET_TAGS) instead of a flat tile
-    tag_id: int = -1  # a holder on an AprilTag cube (as size, thickness = size) with this tag16h5 id; -1: a flat tile (set by set_members)
+    tag_id: int = -1  # a holder on an AprilTag cube (the tile's size; thickness = size + stop + tile, see set_members) with this tag16h5 id; -1: a flat tile
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1757,7 +1757,8 @@ def _set_build(c: Ctx) -> Design:
 def set_members(p: TileParams) -> list[TileParams]:
     """The tiles of a set (p.tile_type in SET_TYPES), one each, with p's other settings; in
     print order: the mask holder, the laser holder and the wafer holder, then the mirrors. With
-    p.tag_cubes each one is a cube (thickness = size) with its tag (LASER_SET_TAGS)."""
+    p.tag_cubes each one is a block with its tag (LASER_SET_TAGS) on the cube in its lower part,
+    as high as a cube with the tile on top in a connector (cube_block_height), so the beam is as high."""
     one = replace(p, count=1, tag_cubes=False, tag_id=-1)
     members = ([replace(one, tile_type="mask_holder", mirror_colour=LASER_SET_MASK[0], mirror_colour2=LASER_SET_MASK[1]),
                 replace(one, tile_type="laser_holder"),
@@ -1765,9 +1766,16 @@ def set_members(p: TileParams) -> list[TileParams]:
                + [replace(one, tile_type="mirror_holder", mirror_colour=a, mirror_colour2=b) for a, b in LASER_SET_MIRRORS])
     if p.tag_cubes:
         mirror_ids = iter(LASER_SET_TAGS["mirror_holder"])
-        members = [replace(m, thickness=p.size, tag_id=next(mirror_ids) if m.tile_type == "mirror_holder" else LASER_SET_TAGS[m.tile_type])
+        members = [replace(m, thickness=cube_block_height(p), tag_id=next(mirror_ids) if m.tile_type == "mirror_holder" else LASER_SET_TAGS[m.tile_type])
                    for m in members]
     return members
+
+
+def cube_block_height(p: TileParams) -> float:
+    """The height of a holder on an AprilTag cube: the cube (p.size) with the tile (p.thickness) on
+    top of it in a connector, whose stop lies between them (CONNECTOR_STOP_HEIGHT), so the tile's
+    top, and the beam, are as high as with a separate cube, connector and tile."""
+    return round(p.size + CONNECTOR_STOP_HEIGHT + p.thickness, 3)
 
 
 def _design(c: Ctx) -> Design:
@@ -1775,7 +1783,8 @@ def _design(c: Ctx) -> Design:
     margin), with the tag on the four side faces (turned a quarter turn more on each, so a camera
     can tell them apart), the id on the bottom with red (+X) and green (+Y) arrows, as the AprilTag
     cube page makes by default (apriltag_cube_app.side_tag_inlays); the holder's red and green dots
-    are the cube's edge dots."""
+    are the cube's edge dots. The tag is on the cube (p.size) at the bottom of the block; above it the
+    block goes on in white up to the top (cube_block_height)."""
     design = TILE_TYPES[c.p.tile_type].build(c)
     if c.p.tag_id < 0:
         return design
@@ -2803,8 +2812,8 @@ def validate(p: TileParams) -> None:
     if p.tag_id >= 0:
         if p.tile_type not in MIRROR_TYPES + ("laser_holder",):
             raise ValueError("Only the holders can stand on an AprilTag cube.")
-        if p.shape != "square" or p.thickness != p.size:
-            raise ValueError("A holder on an AprilTag cube needs a square tile as thick as it is wide.")
+        if p.shape != "square" or p.thickness < p.size:
+            raise ValueError("A holder on an AprilTag cube needs a square tile at least as thick as it is wide.")
         if p.tag_id > 29:
             raise ValueError("Tag16h5 ids go from 0 to 29.")
     if p.rough_depth > 2:
@@ -3179,7 +3188,9 @@ def describe(p: TileParams, colors: list[str] | None = None) -> str:
     colors = colors if colors is not None else colors_used(p)
     if p.tile_type in SET_TYPES and p.tag_cubes:
         mirrors = LASER_SET_TAGS["mirror_holder"]
-        return (f"{t.title}: {t.description}. Each holder stands on a {p.size:g} mm AprilTag cube (tag16h5, the tag on the four "
+        return (f"{t.title}: {t.description}. Each holder stands on a {p.size:g} mm AprilTag cube, made in one piece with it "
+                f"as high as the cube with a {p.thickness:g} mm tile on top in a connector ({cube_block_height(p):g} mm, so the beam "
+                f"is {cube_block_height(p) + BEAM_HEIGHT:g} mm above the table, as with that stack; tag16h5, the tag on the four "
                 f"sides, turned a quarter turn more on each; the id with red +X and green +Y arrows on the bottom): laser "
                 f"{LASER_SET_TAGS['laser_holder']}, wafer {LASER_SET_TAGS['wafer_holder']}, reticle (mask) {LASER_SET_TAGS['mask_holder']}, "
                 f"mirrors {mirrors[0]} to {mirrors[-1]} (in the order of their colours). "

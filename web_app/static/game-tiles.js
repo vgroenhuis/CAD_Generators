@@ -509,11 +509,10 @@ function updateTypeFields() {
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector || set;
 	document.getElementById("count").disabled = set;
-	// On AprilTag cubes the set's holders stand on white cubes as high as the tile is wide.
+	// On AprilTag cubes the set's holders stand on white cubes (the thickness still counts: the
+	// block is as high as a cube with the tile on top in a connector).
 	document.getElementById("tag-cubes-row").hidden = !set;
-	const cubes = set && tagCubesBox.checked;
-	document.getElementById("thickness").disabled = cubes;
-	baseSelect.disabled = cubes;
+	baseSelect.disabled = set && tagCubesBox.checked;
 }
 
 typeSelect.addEventListener("change", () => {

@@ -6,7 +6,7 @@ All endpoints except /defaults take the tile parameters as query parameters: til
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
 (and wall and clearance for connectors, mirror_rib, mirror_handle, mirror_colour and mirror_colour2 for the mirror holder; cell_rib, cell_rib_width,
 cover_gap and keycap_clearance for the laser holder; a set takes its holders' settings, and tag_cubes=true puts
-the laser demo set's holders on AprilTag cubes, ids LASER_SET_TAGS, thickness = size). The files
+the laser demo set's holders on AprilTag cubes, ids LASER_SET_TAGS, as high as a cube with the tile on top in a connector). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
 """
@@ -137,8 +137,8 @@ def _params(
 		count, rough_depth, rough_size, hill_height = 1, -1.0, -1.0, -1.0
 	if not is_set:
 		tag_cubes = False
-	elif tag_cubes:  # the cubes are as thick as they are wide, all white
-		thickness, base_colour = size, DEFAULT.base_colour
+	elif tag_cubes:  # the cubes are all white (the thickness is the tile's on a connector, see cube_block_height)
+		base_colour = DEFAULT.base_colour
 	if tile_type not in MIRROR_TYPES:
 		mirror_colour, mirror_colour2 = DEFAULT.mirror_colour, DEFAULT.mirror_colour2
 		if not is_set:
