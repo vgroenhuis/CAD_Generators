@@ -4,6 +4,8 @@ defaults (and presets), a summary, glTF preview, 3MF and STEP.
   /blind-plug/...      blind plug for a push-in fitting (pneumatic_app/blind_plug_model.py)
   /connector/...       male part, female part and clip set of the printable connector, any of them
                        on one bed (pneumatic_app/connector_model.py), and the parts assembled
+  /cylinder/...        pneumatic cylinder with X-ring seals, straight or curved: print layout of
+                       body, cap and piston, and the assembled cylinder (pneumatic_app/cylinder_model.py)
 
 All endpoints of a component take its parameters as query parameters. Built models and
 their files are cached (see web_app/model_cache.py); each component's default model is
@@ -23,6 +25,11 @@ from pneumatic_app.blind_plug_model import (
 from pneumatic_app.connector_model import (
 	ConnectorParams, assembly_info as connector_assembly_info, build_assembly as build_connector_assembly,
 	build_print_layout as build_connector, describe as describe_connector, validate as validate_connector,
+)
+from pneumatic_app.cylinder_model import (
+	CylinderParams, GEOMETRY_FIELDS as CYLINDER_GEOMETRY, build_assembly as build_cylinder_assembly,
+	build_print_layout as build_cylinder, describe as describe_cylinder, info as cylinder_summary,
+	motion as cylinder_motion, validate as validate_cylinder,
 )
 from web_app.exports import download_response, glb_bytes, glb_response, step_bytes, threemf_bytes
 from web_app.model_cache import ModelCache, warm as warm_entry
@@ -189,9 +196,109 @@ def connector_step(p: ConnectorParams = Depends(_connector_params)):
 	return download_response(_connector_file(p, "step"), _connector_filename(p, "step"))
 
 
+# --- Pneumatic cylinder ---
+
+cylinder_cache = ModelCache("pneumatic_cylinder", build_cylinder, size=6)
+cylinder_assembly_cache = ModelCache("pneumatic_cylinder_assembly", build_cylinder_assembly, size=6)
+CYLINDER_DEFAULT = CylinderParams()
+CYLINDER_FILES = _files("pneumatic_cylinder")
+
+
+def _cylinder_params(
+	top_x_ring_id: float = Query(..., gt=0, le=100),
+	top_x_ring_thickness: float = Query(..., gt=0, le=20),
+	bottom_x_ring_id: float = Query(..., gt=0, le=150),
+	bottom_x_ring_thickness: float = Query(..., gt=0, le=20),
+	cylinder_height: float = Query(..., gt=0, le=300),
+	radius_of_curvature: float = Query(0.0, ge=0, le=5000),
+	wall_thickness: float = Query(..., gt=0, le=20),
+	cylinder_bottom_thickness: float = Query(..., gt=0, le=20),
+	top_flange_height: float = Query(..., gt=0, le=100),
+	piston_flange_thickness: float = Query(..., gt=0, le=20),
+	piston_pin_height: float = Query(..., gt=0, le=100),
+	mounting_hole_diameter: float = Query(..., gt=0, le=30),
+	mounting_hole_wall_thickness: float = Query(..., gt=0, le=30),
+	pneumatic_tube_diameter: float = Query(..., gt=0, le=20),
+	air_inlet_diameter: float = Query(..., gt=0, le=20),
+	body: bool = Query(True),
+	cap: bool = Query(True),
+	piston: bool = Query(True),
+) -> CylinderParams:
+	p = CylinderParams(
+		top_x_ring_id, top_x_ring_thickness, bottom_x_ring_id, bottom_x_ring_thickness, cylinder_height,
+		radius_of_curvature, wall_thickness, cylinder_bottom_thickness, top_flange_height, piston_flange_thickness,
+		piston_pin_height, mounting_hole_diameter, mounting_hole_wall_thickness, pneumatic_tube_diameter,
+		air_inlet_diameter, body, cap, piston,
+	)
+	try:
+		validate_cylinder(p)
+		if not (body or cap or piston):
+			raise ValueError("Select at least one part to print: body, cap or piston.")
+	except ValueError as exc:
+		raise HTTPException(status_code=400, detail=str(exc))
+	return p
+
+
+def _cylinder_geometry(p: CylinderParams) -> tuple:
+	return tuple(getattr(p, name) for name in CYLINDER_GEOMETRY)
+
+
+def _cylinder_key(p: CylinderParams) -> tuple:
+	return _cylinder_geometry(p) + (p.body, p.cap, p.piston)
+
+
+def _cylinder_file(p: CylinderParams, kind: str) -> bytes:
+	return cylinder_cache.file(_cylinder_key(p), p, kind, CYLINDER_FILES[kind])
+
+
+def _cylinder_filename(p: CylinderParams, ext: str) -> str:
+	shape = f"_r{p.radius_of_curvature:g}" if p.radius_of_curvature > 0 else ""
+	parts = [name for name in ("body", "cap", "piston") if getattr(p, name)]
+	return f"pneumatic_cylinder_{p.bottom_x_ring_id + 2 * p.bottom_x_ring_thickness:g}x{p.cylinder_height:g}{shape}_{'_'.join(parts)}.{ext}"
+
+
+@router.get("/cylinder/defaults")
+def cylinder_defaults() -> dict:
+	return asdict(CYLINDER_DEFAULT)
+
+
+@router.get("/cylinder/info")
+def cylinder_info(p: CylinderParams = Depends(_cylinder_params)) -> dict:
+	return {"summary": describe_cylinder(p), **cylinder_summary(p)}
+
+
+@router.get("/cylinder/preview.glb")
+def cylinder_preview(p: CylinderParams = Depends(_cylinder_params)):
+	return glb_response(_cylinder_file(p, "glb"))
+
+
+@router.get("/cylinder/assembly")
+def cylinder_assembly(p: CylinderParams = Depends(_cylinder_params)) -> dict:
+	"""How the piston nodes of assembly.glb move from the lowest to the highest position
+	(assembly frame, mm, Z up, as in the glTF before its Z-up to Y-up turn)."""
+	return cylinder_motion(p)
+
+
+@router.get("/cylinder/assembly.glb")
+def cylinder_assembly_glb(p: CylinderParams = Depends(_cylinder_params)):
+	return glb_response(cylinder_assembly_cache.file(_cylinder_geometry(p), p, "glb", CYLINDER_FILES["glb"]))
+
+
+@router.get("/cylinder/export.3mf")
+def cylinder_3mf(p: CylinderParams = Depends(_cylinder_params)):
+	return download_response(_cylinder_file(p, "3mf"), _cylinder_filename(p, "3mf"))
+
+
+@router.get("/cylinder/export.step")
+def cylinder_step(p: CylinderParams = Depends(_cylinder_params)):
+	return download_response(_cylinder_file(p, "step"), _cylinder_filename(p, "step"))
+
+
 def warm() -> None:
 	warm_entry(blind_plug_cache, tuple(vars(BLIND_PLUG_DEFAULT).values()), BLIND_PLUG_DEFAULT, BLIND_PLUG_FILES)
 	warm_entry(connector_cache, _connector_key(CONNECTOR_DEFAULT), CONNECTOR_DEFAULT, CONNECTOR_FILES)
 	key = _assembly_key(CONNECTOR_DEFAULT)
 	connector_assembly_cache.file(key, CONNECTOR_DEFAULT, "glb", CONNECTOR_FILES["glb"])
 	_assembly_info(key)
+	warm_entry(cylinder_cache, _cylinder_key(CYLINDER_DEFAULT), CYLINDER_DEFAULT, CYLINDER_FILES)
+	cylinder_assembly_cache.file(_cylinder_geometry(CYLINDER_DEFAULT), CYLINDER_DEFAULT, "glb", CYLINDER_FILES["glb"])
