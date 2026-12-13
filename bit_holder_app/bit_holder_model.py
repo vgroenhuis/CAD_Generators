@@ -3,9 +3,9 @@
 
     The bits stand upright in a grid, a row per size (front to back; the first size at the
     back), the size's label engraved at both ends of the row, a screw head's icon (slotted,
-    Phillips, Pozidriv) at both ends outside them. In front of them two framed rows: torx bits,
-    and hex bits in front (`pair_bits` per size, the smallest left), each size's bits framed
-    together with its label under them, the row marked by its icon only (the hex row's at its
+    Phillips, Pozidriv) at both ends outside them. In front of them two rows of torx bits,
+    and hex bits in front (`pair_bits` per size, the smallest left), each size's bits together
+    with its label right under them, the row marked by its icon only (the hex row's at its
     left only). The base under the bits is as
     high as the screwdriver block, so the bits' tops are level with it. A lid hinged along the back edge
     covers them: it opens upwards, swinging back over the hinge, and rests open (leaning back
@@ -22,7 +22,7 @@
             deep; their flats face their neighbours in the row), `web` between neighbours, with
             a round relief (`hole_relief` across) at each corner, as in the Screwdriver Handle's
             socket: a printed hexagon's corners come out rounded and a bit's are sharp;
-          - the sizes' labels (`labels`), icons and frames, engraved, filled by a separate body (for a second
+          - the sizes' labels (`labels`), and icons, engraved, filled by a separate body (for a second
             colour; optional) that stands `label_raise` above the top;
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
           - the screwdriver block, as high as its deepest hole needs (and the bits' part as
@@ -76,10 +76,10 @@ CORNER = 4.0  # mm, the base's vertical corners
 class BitHolderParams:
     labels: str = "SL4, SL3, PZ2, PZ1, PH3, PH2, PH1, PH0, PH00"  # the sizes, a row each
     bits: int = 10  # per size
-    torx_sizes: str = "T10, T15, T20, T25, T30"  # a framed row in front of them, from left to right ("": none)
+    torx_sizes: str = "T10, T15, T20, T25, T30"  # a row in front of them, from left to right ("": none)
     hex_sizes: str = "1.5, 2, 2.5, 3, 4, 5, 6"  # the front row, from left to right ("": none)
     pair_bits: int = 2  # per size in the torx and hex rows
-    pair_font_size: float = 5.0  # mm, their labels (under each size's bits, in a frame with them)
+    pair_font_size: float = 5.0  # mm, their labels (under each size's bits)
     icons: bool = True  # a screw head's icon at both ends of each row (slotted, Phillips, Pozidriv, torx; hex: left only)
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
@@ -116,11 +116,9 @@ class BitHolderParams:
 # ---- layout ---------------------------------------------------------------------------------
 
 ICON_GAP = 1.5  # mm between a row's icon and its label
-FRAME_LINE = 0.8  # mm, the frames' lines (two 0.4 mm lines)
-FRAME_GAP = 0.8  # mm between a frame and its holes and label
-FRAME_SPACING = 1.2  # mm between neighbouring frames (at least: a row's frames are spread over its width)
-FRAME_CORNER = 1.5  # mm
-PAIR_LABEL_GAP = 1.0  # mm between a framed group's holes and its label below them
+GROUP_SPACING = 3.0  # mm between neighbouring groups of a torx or hex row, at least (they are spread over its width)
+PAIR_LABEL_GAP = 0.8  # mm between a group's holes and its size's label below them
+PAIR_ROW_GAP = 2.0  # mm between a torx or hex row's labels and the next row's holes
 
 
 def label_list(p: BitHolderParams) -> list[str]:
@@ -173,7 +171,7 @@ def labelled(p: BitHolderParams) -> bool:
 
 
 def pair_rows(p: BitHolderParams) -> list[tuple[str, list[str]]]:
-    """The framed rows in front (from the back): (icon, sizes from left to right)."""
+    """The torx and hex rows in front (from the back): (icon, sizes from left to right)."""
     return [(kind, sizes) for kind, sizes in (("torx", _split(p.torx_sizes)), ("hex", _split(p.hex_sizes))) if sizes]
 
 
@@ -183,7 +181,7 @@ _LAYOUTS: dict = {}
 def layout(p: BitHolderParams) -> dict:
     """Where everything under the lid goes, the lid centred on the origin:
       rows: per row (from the back) a dict with 'holes' [(x, y)], 'icons' [(kind, x, y)],
-            'texts' [(text, x, y, size, align)] and 'frames' [(x0, x1, y0, y1)];
+            and 'texts' [(text, x, y, size, align)];
       w, d: the lid's outside width and depth."""
     key = tuple(vars(p).values())
     if key in _LAYOUTS:
@@ -198,16 +196,15 @@ def layout(p: BitHolderParams) -> dict:
     left_w = icon + icon_gap + text_w + LABEL_GAP if lab else 0.0
     grid_w = (p.bits - 1) * pitch_x(p) + p.hole_size
     plain_w = left_w + grid_w + (LABEL_GAP + text_w + icon_gap + icon if lab else 0.0) if names else 0.0
-    # The framed rows: the icon, then per size a group of bits, framed with its label below.
+    # The torx and hex rows: the icon, then per size a group of bits with its label below.
     pairs = pair_rows(p)
     group_in = (p.pair_bits - 1) * pitch_x(p) + p.hole_size + p.hole_relief
     pair_left = icon + LABEL_GAP if icon else 0.0
-    frame = FRAME_LINE + FRAME_GAP if lab else 0.0
-    spacing = FRAME_SPACING if lab else p.web + p.hole_relief
+    spacing = GROUP_SPACING
 
     def group_w(sizes):
         widest = max((_text_width(s, p.pair_font_size) for s in sizes), default=0.0) if lab else 0.0
-        return max(group_in, widest) + 2 * frame
+        return max(group_in, widest)
 
     def right_icon(kind):  # the hex row has its icon on the left only
         return kind != "hex"
@@ -227,31 +224,30 @@ def layout(p: BitHolderParams) -> dict:
         if icon and kind:
             icons = [(kind, icon / 2, yc), (kind, W - icon / 2, yc)]  # the right ones in a column at the edge
         rows.append({"holes": [(x0 + p.hole_size / 2 + j * pitch_x(p), yc) for j in range(p.bits)],
-                     "icons": icons, "texts": texts, "frames": []})
+                     "icons": icons, "texts": texts})
         y = yc - hc / 2
     for k, (kind, sizes) in enumerate(pairs):
-        top = y - (spacing if k else (p.web + p.hole_relief) if names else 0.0)
+        # below the previous row's labels (a torx or hex row's), or its holes
+        top = y - ((PAIR_ROW_GAP if lab else p.web + p.hole_relief) if k else (p.web + p.hole_relief) if names else 0.0)
         hole_band = hc + p.hole_relief
-        yc = top - frame - hole_band / 2
+        yc = top - hole_band / 2
         ly = yc - hole_band / 2 - PAIR_LABEL_GAP - p.pair_font_size / 2
-        bottom = (ly - p.pair_font_size / 2 - frame) if lab else (yc - hole_band / 2)
+        bottom = (ly - p.pair_font_size / 2) if lab else (yc - hole_band / 2)
         gw = group_w(sizes)
         n = len(sizes)
         span = W - pair_left * (1 + right_icon(kind))  # for the groups
         gap = (span - n * gw) / (n - 1) if n > 1 else 0.0
         x = pair_left if n > 1 else pair_left + (span - gw) / 2
-        holes, texts, frames = [], [], []
+        holes, texts = [], []
         for s in sizes:
             xc = x + gw / 2
             holes += [(xc + (j - (p.pair_bits - 1) / 2) * pitch_x(p), yc) for j in range(p.pair_bits)]
             if lab:
                 texts.append((s, xc, ly, p.pair_font_size, (Align.CENTER, Align.CENTER)))
-                frames.append((x, x + gw, bottom, top))
             x += gw + gap
         ym = (top + bottom) / 2
         icons = [(kind, icon / 2, ym)] + ([(kind, W - icon / 2, ym)] if right_icon(kind) else []) if icon else []
-        rows.append({"holes": holes, "icons": icons,
-                     "texts": texts, "frames": frames})
+        rows.append({"holes": holes, "icons": icons, "texts": texts})
         y = bottom
     D = -y
     w = 2 * (p.lid_wall + MARGIN) + W
@@ -261,7 +257,6 @@ def layout(p: BitHolderParams) -> dict:
         r["holes"] = [(ox + a, oy + b) for a, b in r["holes"]]
         r["icons"] = [(k, ox + a, oy + b) for k, a, b in r["icons"]]
         r["texts"] = [(t, ox + a, oy + b, sz, al) for t, a, b, sz, al in r["texts"]]
-        r["frames"] = [(ox + a0, ox + a1, oy + b0, oy + b1) for a0, a1, b0, b1 in r["frames"]]
     out = {"rows": rows, "w": w, "d": d}
     if len(_LAYOUTS) > 64:
         _LAYOUTS.clear()
@@ -529,21 +524,15 @@ def _icon(kind: str, size: float):
     return Circle(r) - Face(Wire([Spline(*pts, periodic=True)]))
 
 
-def _frame(x0: float, x1: float, y0: float, y1: float):
-    return (_rounded(x0, x1, y0, y1, FRAME_CORNER)
-            - _rounded(x0 + FRAME_LINE, x1 - FRAME_LINE, y0 + FRAME_LINE, y1 - FRAME_LINE, FRAME_CORNER - FRAME_LINE))
-
-
 def _labels(p: BitHolderParams):
     """What is engraved and filled: the plain rows' labels at both ends (the icon before the left
-    one), the framed rows' icon and per size its label under its bits, framed with them."""
+    one), the torx and hex rows' icon and per size its label under its bits."""
     out = []
     for r in layout(p)["rows"]:
         for kind, x, y in r["icons"]:
             out.append(Pos(x, y) * _icon(kind, p.font_size))
         for t, x, y, size, align in r["texts"]:
             out.append(Pos(x, y) * printable_text(t, size, align=align))
-        out += [_frame(*f) for f in r["frames"]]
     return out
 
 
@@ -780,7 +769,7 @@ def describe(p: BitHolderParams) -> str:
         rows.append(f"{len(names)} size{'s' if len(names) != 1 else ''} x {p.bits} bits, a row per size (labelled at both ends)")
     for kind, sizes in pair_rows(p):
         rows.append(f"{len(sizes)} {kind} size{'s' if len(sizes) != 1 else ''} x {p.pair_bits} in a row in front "
-                    f"(smallest left, each size framed with its label under its bits)")
+                    f"(smallest left, each size's label under its bits)")
     return (f"{len(bit_positions(p))} bits: " + "; ".join(rows) + f". In hexagonal holes "
             f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
             f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
