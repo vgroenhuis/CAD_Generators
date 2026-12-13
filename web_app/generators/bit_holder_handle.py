@@ -1,6 +1,7 @@
 """API routes for the Bit Holder Handle generator (a knurled handle for heavier work around a
-bought magnetic bit holder: a round bore for its tube and a hex socket for its shank): defaults,
-a summary, glTF preview, 3MF and STEP.
+bought magnetic bit holder: a round bore for its tube and a hex socket for its shank, and a domed
+cap screwed on its bottom with a threaded stud): defaults, a summary, glTF preview (as printed or
+assembled), 3MF and STEP.
 
 Built models and their files are cached (see web_app/model_cache.py); the default handle is made
 when the server starts.
@@ -10,7 +11,9 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from screwdriver_handle_app.bit_holder_handle_model import HolderHandleParams, build_holder, build_holder_handle, describe, validate
+from screwdriver_handle_app.bit_holder_handle_model import (
+	HolderHandleParams, build_assembled, build_holder, build_holder_handle, describe, validate,
+)
 from web_app.exports import download_response, glb_bytes, glb_response, step_bytes, threemf_bytes
 from web_app.model_cache import ModelCache, warm as warm_entry
 
@@ -18,6 +21,7 @@ router = APIRouter()
 
 cache = ModelCache("bit_holder_handle", build_holder_handle, size=6)
 holder_cache = ModelCache("bit_holder_handle_holder", build_holder, size=6)  # for the preview only
+assembled_cache = ModelCache("bit_holder_handle_assembled", build_assembled, size=6)  # for the preview only
 DEFAULT = HolderHandleParams()  # the model's defaults; the page loads them from /defaults
 FILES = {
 	"glb": lambda part: glb_bytes(part, linear_deflection=0.05, angular_deflection=0.2),
@@ -32,7 +36,8 @@ def _params(
 	knurl_count: int = Query(...),
 	bore_diameter: float = Query(...), bore_depth: float = Query(...),
 	hex_size: float = Query(...), hex_depth: float = Query(...), hex_reliefs: bool = Query(DEFAULT.hex_reliefs),
-	hex_relief: float = Query(DEFAULT.hex_relief), bottom_chamfer: float = Query(DEFAULT.bottom_chamfer),
+	hex_relief: float = Query(DEFAULT.hex_relief), cap: bool = Query(DEFAULT.cap),
+	cap_height: float = Query(DEFAULT.cap_height), thread_clearance: float = Query(DEFAULT.thread_clearance),
 ) -> HolderHandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
@@ -40,10 +45,12 @@ def _params(
 		tip_diameter = DEFAULT.tip_diameter
 	if not hex_reliefs:  # its size doesn't matter: one cache entry
 		hex_relief = DEFAULT.hex_relief
+	if not cap:
+		cap_height, thread_clearance = DEFAULT.cap_height, DEFAULT.thread_clearance
 	if bore_depth == 0:
 		bore_diameter = DEFAULT.bore_diameter
 	p = HolderHandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count,
-	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, bottom_chamfer)
+	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, thread_clearance)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -85,6 +92,14 @@ def info_route(p: HolderHandleParams = Depends(_params)) -> dict:
 @router.get("/preview.glb")
 def preview_glb(p: HolderHandleParams = Depends(_params)):
 	return glb_response(_file(p, "glb"))
+
+
+@router.get("/assembled.glb")
+def assembled_glb(p: HolderHandleParams = Depends(_params)):
+	"""The cap screwed on the handle, for the page's assembled view (the files hold the parts as printed)."""
+	if not p.cap:
+		return preview_glb(p)
+	return glb_response(assembled_cache.file(_key(p), p, "glb", FILES["glb"]))
 
 
 @router.get("/holder.glb")

@@ -88,9 +88,6 @@
 					<input type="text" inputmode="decimal" autocomplete="off" id="tip_diameter"></div>
 				</div>
 				<div class="hint">The top narrows to the tip, to reach screws in tight spaces. Taper length 0 for none.</div>
-				<label for="bottom_chamfer">Bottom chamfer (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="bottom_chamfer">
-				<div class="hint">A 45 degree chamfer on the bottom edge, so it isn't sharp in the hand; 0 for a sharp edge.</div>
 				<label class="check" for="knurl"><input type="checkbox" id="knurl"> Diamond knurl</label>
 				<div class="row">
 					<div><label for="knurl_depth">Knurl depth (mm)</label>
@@ -124,17 +121,30 @@
 				<div class="hint">A small round relief centred on each corner: printed corners come out rounded and the shank's are sharp, so with them the shank goes in more easily. Off by default, for the tightest fit.</div>
 			</div>
 
+			<div class="side">
+				<h3>Domed cap</h3>
+				<label class="check" for="cap"><input type="checkbox" id="cap"> Cap on the bottom</label>
+				<div class="row">
+					<div><label for="cap_height">Height (mm)</label>
+					<input type="text" inputmode="decimal" autocomplete="off" id="cap_height"></div>
+					<div><label for="thread_clearance">Thread clearance (mm)</label>
+					<input type="text" inputmode="decimal" autocomplete="off" id="thread_clearance"></div>
+				</div>
+				<div class="hint">A flattened dome as wide as the handle, for the palm, printed dome up. A short printed threaded stud (Ø10, 2 mm pitch) joins it to the handle: screw the stud into the handle's bottom until it stops, then the cap onto it. The clearance is the gap on every side between the stud's thread and the holes'. Off: a flat bottom.</div>
+			</div>
+
 			<button id="defaults-btn" type="button" class="secondary" title="Every setting back to its default">Restore default settings</button>
 			<button id="generate-btn">Generate</button>
 			<button id="download-step-btn" disabled>Download STEP (recommended)</button>
 			<button id="download-btn" disabled>Download 3MF</button>
 			<label class="check" for="cut_view"><input type="checkbox" id="cut_view"> Cut view (see inside)</label>
+			<label class="check" for="assembled_view"><input type="checkbox" id="assembled_view"> Assembled view (cap screwed on)</label>
 			<label class="check" for="show_holder"><input type="checkbox" id="show_holder"> Show the bit holder (with a PH1 bit)</label>
 
 			<div id="status">Enter dimensions and click Generate.</div>
 			<div id="info"></div>
 
-			<div class="fixed-info">Shown and saved in print orientation: upright on its bottom end, the socket up. Prints without supports.</div>
+			<div class="fixed-info">Shown and saved in print orientation: the handle upright on its bottom end, the socket up, the cap (dome up) and the stud beside it, each a separate object in the 3MF. Prints without supports.</div>
 		</div>
 		<div class="viewer">
 			<div class="viewer-placeholder" id="viewer-placeholder">No model generated yet.</div>

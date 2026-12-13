@@ -7,7 +7,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder-handle";
 const NUMBER_FIELDS = ["diameter", "length", "taper_length", "tip_diameter", "knurl_depth", "knurl_count",
-	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief", "bottom_chamfer"];
+	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief", "cap_height", "thread_clearance"];
 const INTEGER_FIELDS = ["knurl_count"];
 const inputs = Object.fromEntries(NUMBER_FIELDS.map((id) => [id, document.getElementById(id)]));
 const generateBtn = document.getElementById("generate-btn");
@@ -16,6 +16,8 @@ const downloadStepBtn = document.getElementById("download-step-btn");
 const infoEl = document.getElementById("info");
 const knurlInput = document.getElementById("knurl");
 const reliefsInput = document.getElementById("hex_reliefs");
+const capInput = document.getElementById("cap");
+const assembledInput = document.getElementById("assembled_view");
 const cutInput = document.getElementById("cut_view");
 const bitsInput = document.getElementById("show_holder");
 const defaultsBtn = document.getElementById("defaults-btn");
@@ -96,12 +98,14 @@ function parseNumber(text, negative = false) {
 function updateFields() {
 	inputs.knurl_depth.disabled = inputs.knurl_count.disabled = !knurlInput.checked;
 	inputs.hex_relief.disabled = !reliefsInput.checked;
+	inputs.cap_height.disabled = inputs.thread_clearance.disabled = !capInput.checked;
+	assembledInput.disabled = !capInput.checked;
 	inputs.tip_diameter.disabled = parseNumber(inputs.taper_length.value) === 0;
 	inputs.bore_diameter.disabled = parseNumber(inputs.bore_depth.value) === 0;
 }
 
 function readParams() {
-	const params = { knurl: knurlInput.checked, hex_reliefs: reliefsInput.checked };
+	const params = { knurl: knurlInput.checked, hex_reliefs: reliefsInput.checked, cap: capInput.checked };
 	for (const id of NUMBER_FIELDS) {
 		const value = parseNumber(inputs[id].value);
 		if (!Number.isFinite(value) || (INTEGER_FIELDS.includes(id) && !Number.isInteger(value))) {
@@ -158,9 +162,9 @@ async function updateBits(query) {
 
 function applyCutView() {
 	if (!currentModel) return;
-	// The glTF has a node "handle" with a mesh per face below it: a plane through its axis
-	// (glTF: y up), facing +z.
-	for (const name of ["handle"]) {
+	// The glTF has a node per object ("handle", "cap", "stud") with a mesh per face below it:
+	// one plane per object, through its own axis (glTF: y up), facing +z.
+	for (const name of ["handle", "cap", "stud"]) {
 		const object = currentModel.getObjectByName(name);
 		if (!object) continue;
 		const center = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
@@ -229,7 +233,7 @@ async function onGenerate() {
 		const info = await infoResponse.json();
 		infoEl.textContent = info.summary;
 
-		const response = await fetchWithProgress(`${API}/preview.glb?${query}`, (t) => mine === generation && setStatus(t));
+		const response = await fetchWithProgress(`${API}/${assembledInput.checked && capInput.checked ? "assembled" : "preview"}.glb?${query}`, (t) => mine === generation && setStatus(t));
 		if (mine !== generation) return;
 		if (!response.ok) {
 			setStatus(await friendlyErrorMessage(response), true);
@@ -257,7 +261,7 @@ async function onGenerate() {
 		placeholderEl.style.display = "none";
 		downloadBtn.disabled = false;
 		downloadStepBtn.disabled = false;
-		setStatus("Generated, in print orientation. Drag to rotate.");
+		setStatus(`Generated${assembledInput.checked && capInput.checked ? ", shown assembled (saved in print orientation)" : ", in print orientation"}. Drag to rotate.`);
 	} catch (exc) {
 		if (mine === generation) setStatus(`Failed to load preview: ${exc.message || exc}`, true);
 	} finally {
@@ -287,7 +291,7 @@ downloadBtn.addEventListener("click", () => onDownload("3mf"));
 downloadStepBtn.addEventListener("click", () => onDownload("step"));
 cutInput.addEventListener("change", applyCutView);
 bitsInput.addEventListener("change", () => updateBits(lastQuery));
-for (const el of [knurlInput, reliefsInput]) {
+for (const el of [knurlInput, reliefsInput, capInput, assembledInput]) {
 	el.addEventListener("change", () => {
 		updateFields();
 		onGenerate();

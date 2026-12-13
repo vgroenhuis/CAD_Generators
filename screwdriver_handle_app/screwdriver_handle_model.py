@@ -293,12 +293,14 @@ def _top_edge(p: HandleParams, r: float, length: float, top_round: float, smooth
 
 
 def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[float, float] | None,
-                 top_round: float | None, radius: float | None = None, bottom_chamfer: float = 0.0) -> Part:
+                 top_round: float | None, radius: float | None = None, full_diamonds: bool = False) -> Part:
     """The handle's outside from z = start up, as one polyhedron: smooth (many-sided) collars, a
     rounded top edge and, between knurl[0] and knurl[1], a diamond knurl. With top_round None (the
     cap's flange): a plain disc from start to length, knurled all the way when knurl is given.
-    radius: the outermost radius (default: the handle's). bottom_chamfer: a 45 degree chamfer of
-    this size on the bottom edge (it must end below the knurl)."""
+    radius: the outermost radius (default: the handle's). full_diamonds: the knurl starts and ends
+    in a groove all round (reached from the collars by 45 degree steps), so its first and last
+    rows are whole diamonds, not halves cut off by the collars (needs knurl[0] - knurl_depth above
+    start)."""
     r = radius or p.diameter / 2
     m = p.knurl_count
     n = 2 * m * max(1, round(SEGMENTS / (2 * m)))  # a multiple of the knurl's points per ring
@@ -308,10 +310,7 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
     def smooth(z: float, radius: float) -> None:
         rings.append((z, [radius] * n))
 
-    if bottom_chamfer > 0:
-        smooth(start, r - bottom_chamfer)
-        smooth(start + bottom_chamfer, r)
-    elif not (knurled and knurl[0] <= start):
+    if not (knurled and knurl[0] <= start):
         smooth(start, r)
     first_knurl = rows = None
     if knurled:
@@ -320,10 +319,16 @@ def _outer_rings(p: HandleParams, start: float, length: float, knurl: tuple[floa
         rows = max(2, 2 * round((k1 - k0) / dz_nominal))  # even: apexes at both ends
         # Points (a, b): angle a * pi / m, height k0 + b * (k1 - k0) / rows; a + b odd: a diamond's
         # apex (radius r), even: a corner between diamonds (in the grooves).
+        full = full_diamonds and top_round is not None
+        if full:
+            smooth(k0 - p.knurl_depth, r)
         first_knurl = len(rings)
         for b in range(rows + 1):
+            edge = full and b in (0, rows)  # in the groove all round
             rings.append((k0 + (k1 - k0) * b / rows,
-                          [r if (a + b) % 2 else r - p.knurl_depth for a in range(2 * m)]))
+                          [r if (a + b) % 2 and not edge else r - p.knurl_depth for a in range(2 * m)]))
+        if full:
+            smooth(k1 + p.knurl_depth, r)
     if top_round is None:
         if not (knurled and knurl[1] >= length):
             smooth(length, r)
