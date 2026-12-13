@@ -21,7 +21,7 @@ router = APIRouter()
 cache = ModelCache("bit_holder", build_bit_holder, size=8)
 assembled_cache = ModelCache("bit_holder_assembled", build_bit_holder_assembled, size=4)  # for the preview only
 DEFAULT = BitHolderParams()  # the model's defaults; the page loads them from /defaults
-GLB = {"glb": lambda part: glb_bytes(part, linear_deflection=0.03, angular_deflection=0.15)}
+GLB = {"glb": lambda part: glb_bytes(part, linear_deflection=0.1, angular_deflection=0.3)}
 FILES = {
 	**GLB,
 	"3mf": lambda part: threemf_bytes(part, "bit_holder", tolerance=0.01),

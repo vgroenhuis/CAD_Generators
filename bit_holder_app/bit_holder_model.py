@@ -43,8 +43,8 @@ import math
 from dataclasses import dataclass
 
 from build123d import (
-    Align, Box, Circle, Color, Compound, Kind, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
-    RegularPolygon, Rot, export_step, extrude, offset,
+    Align, Box, Circle, Color, Compound, Face, Part, Plane, Polygon, Pos, Rectangle, RectangleRounded,
+    RegularPolygon, Rot, Spline, Wire, export_step, extrude,
 )
 
 from cad_common.text import min_font_size, printable_text
@@ -515,13 +515,14 @@ def _icon(kind: str, size: float):
         return RegularPolygon(r, 6) - RegularPolygon(r - line / math.cos(math.pi / 6), 6)
     # torx: a disc with the six-lobed socket cut out (a lobe pointing up), like the reference
     # icon: a smooth star, its radius between 0.49 r (valleys) and 0.83 r (tips)
+    # One closed spline through 36 points: a single smooth face (a polygon's many facets made the
+    # base and its filling slow and heavy to tessellate).
     pts = []
-    for k in range(240):
-        t = 2 * math.pi * k / 240
-        c = math.cos(6 * (t - math.pi / 2))
-        rad = r * (0.66 + 0.17 * c)
+    for k in range(36):
+        t = 2 * math.pi * k / 36
+        rad = r * (0.66 + 0.17 * math.cos(6 * (t - math.pi / 2)))
         pts.append((rad * math.cos(t), rad * math.sin(t)))
-    return Circle(r) - Polygon(*pts, align=None)
+    return Circle(r) - Face(Wire([Spline(*pts, periodic=True)]))
 
 
 def _frame(x0: float, x1: float, y0: float, y1: float):
