@@ -12,7 +12,7 @@ const FIELDS = ["handle_columns", "column_gap", "bits", "pair_bits", "pair_font_
 const INTEGER_FIELDS = ["bits", "pair_bits", "large_handles", "small_handles", "bought", "handle_columns"];
 const SIGNED_FIELDS = ["pin_fit", "pin_play"];  // may be negative
 const labelsInput = document.getElementById("labels");
-const TEXT_FIELDS = ["torx_sizes", "hex_sizes", "lid_url", "lid_title", "lid_caption", "lid_note"];  // free text, may be empty
+const TEXT_FIELDS = ["torx_sizes", "hex_sizes", "lid_url", "lid_heading", "lid_title", "lid_caption", "lid_note"];  // free text, may be empty
 const iconsInput = document.getElementById("icons");
 const assembledInput = document.getElementById("assembled_view");
 const openInput = document.getElementById("lid_open");
@@ -137,7 +137,7 @@ function updateOpen() {
 	openValue.textContent = String(angle);
 	document.getElementById("open-row").hidden = !assembledInput.checked;
 	// The lid and what is inlaid in its top (the QR code with the note, the title) turn together.
-	const parts = ["lid", "lid_marks", "lid_title"].map((name) => currentModel?.getObjectByName(name)).filter(Boolean);
+	const parts = ["lid", "lid_marks", "lid_title", "lid_heading"].map((name) => currentModel?.getObjectByName(name)).filter(Boolean);
 	if (!parts.length || !assembledInput.checked) return;
 	const y = hinge.hinge_y / 1000, z = hinge.hinge_z / 1000;
 	const m = new THREE.Matrix4().makeTranslation(0, y, z)

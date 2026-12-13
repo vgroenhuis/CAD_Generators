@@ -54,6 +54,7 @@ LID_COLOUR = Color(0.95, 0.95, 0.95)  # white: the QR code needs a light backgro
 LABEL_COLOUR = Color(0.95, 0.95, 0.95)
 LID_MARK_COLOUR = Color(0.06, 0.06, 0.06)  # the QR code and the note on the lid's top
 LID_TITLE_COLOUR = Color(0.85, 0.1, 0.08)  # the title above the QR code
+LID_HEADING_COLOUR = Color(0.1, 0.3, 0.85)  # the heading above the title
 BIT_COLOUR = Color(0.55, 0.57, 0.6)
 
 FLOOR = 1.2  # mm under the bit and screwdriver holes
@@ -105,6 +106,7 @@ class BitHolderParams:
     bought_depth: float = 30.0  # their holes' depth
     handle_columns: int = 2  # each from the back: bought, large, small
     lid_url: str = "https://closer.ram.eemcs.utwente.nl/bits/"  # a QR code on the lid's top ("": none)
+    lid_heading: str = "RaM screwdriver bits"  # blue, above the title ("": none)
     lid_title: str = "Read first"  # red, above the QR code
     lid_caption: str = "closer.ram.eemcs.utwente.nl/bits"  # black, below the QR code ("": none)
     lid_note: str = "screwed"  # black, on the inside of the lid's top (readable with the lid open)
@@ -461,9 +463,9 @@ def validate(p: BitHolderParams) -> None:
             raise ValueError("The bought screwdrivers' handles must be at least as wide as their sockets (and at most 80 mm).")
         if not 3 <= p.bought_depth <= 150:
             raise ValueError("The bought screwdrivers' holes must be between 3 and 150 mm deep.")
-    if len(p.lid_url) > 300 or len(p.lid_title) > 30 or len(p.lid_note) > 40 or len(p.lid_caption) > 60:
-        raise ValueError("The lid's QR code link can be at most 300 characters, its title 30, its caption 60 and its note 40.")
-    if p.lid_url.strip() or p.lid_title.strip() or p.lid_note.strip() or p.lid_caption.strip():
+    if len(p.lid_url) > 300 or len(p.lid_title) > 30 or len(p.lid_note) > 40 or len(p.lid_caption) > 60 or len(p.lid_heading) > 30:
+        raise ValueError("The lid's QR code link can be at most 300 characters, its heading and title 30, its caption 60 and its note 40.")
+    if p.lid_url.strip() or p.lid_heading.strip() or p.lid_title.strip() or p.lid_note.strip() or p.lid_caption.strip():
         lay = lid_marks_layout(p)
         if lay["n"] and lay["module"] < 0.8:
             raise ValueError("The QR code doesn't fit on the lid with modules of at least 0.8 mm: a shorter link, "
@@ -471,7 +473,7 @@ def validate(p: BitHolderParams) -> None:
         wl = lid_size(p)[0] - 2 * LID_MARK_MARGIN
         if p.lid_note.strip() and p.lid_thickness < 2 * LID_MARK_DEPTH + 0.4:
             raise ValueError(f"The lid's top must be at least {2 * LID_MARK_DEPTH + 0.4:g} mm thick for the text inside it.")
-        for s, size in ((p.lid_title.strip(), LID_TITLE_SIZE), (p.lid_caption.strip(), LID_CAPTION_SIZE),
+        for s, size in ((p.lid_heading.strip(), LID_TITLE_SIZE), (p.lid_title.strip(), LID_TITLE_SIZE), (p.lid_caption.strip(), LID_CAPTION_SIZE),
                         (p.lid_note.strip(), LID_NOTE_SIZE)):
             if s and printable_text(s, size).bounding_box().size.X > wl:
                 raise ValueError(f"The lid text '{s}' is wider than the lid: make it shorter.")
@@ -634,16 +636,20 @@ def _qr_modules(url: str) -> list[list[bool]]:
 def lid_marks_layout(p: BitHolderParams) -> dict:
     """Where the lid's marks go (centred along X; y of each centre) and the QR code's module size."""
     w, d, _ = lid_size(p)
+    heading = p.lid_heading.strip()
     title = p.lid_title.strip()
     caption = p.lid_caption.strip()
     n = len(_qr_modules(p.lid_url)) if p.lid_url.strip() else 0
-    texts = (LID_TITLE_SIZE + LID_MARK_GAP if title else 0) + (LID_CAPTION_SIZE + LID_MARK_GAP if caption else 0)
+    texts = (LID_TITLE_SIZE + LID_MARK_GAP if heading else 0) + (LID_TITLE_SIZE + LID_MARK_GAP if title else 0) + (LID_CAPTION_SIZE + LID_MARK_GAP if caption else 0)
     room = d - 2 * LID_MARK_MARGIN - texts
     module = min(2.0, room / n, (w - 2 * LID_MARK_MARGIN) / n) if n else 0.0
     qr = n * module
     total = qr + texts
     y = total / 2  # from the back (+Y) down
     out = {"module": module, "n": n}
+    if heading:
+        out["heading"] = y - LID_TITLE_SIZE / 2
+        y -= LID_TITLE_SIZE + LID_MARK_GAP
     if title:
         out["title"] = y - LID_TITLE_SIZE / 2
         y -= LID_TITLE_SIZE + LID_MARK_GAP
@@ -658,12 +664,12 @@ def lid_marks_layout(p: BitHolderParams) -> dict:
 def build_lid_marks(p: BitHolderParams):
     """The QR code, the title above it and the caption below it inlaid in the lid's top, and the note inlaid in the underside of
     the top (inside, readable when the lid is open: its letters' tops towards the lid's front,
-    which is up then), the lid closed: (black, red) lists of solids."""
+    which is up then), the lid closed: (black, red, blue) lists of solids; blue: the heading above the title."""
     lay = lid_marks_layout(p)
     _, _, h = lid_size(p)
     top = base_height(p) + h
     z0 = top - LID_MARK_DEPTH
-    black, red = [], []
+    black, red, blue = [], [], []
     if lay["n"]:
         rows = _qr_modules(p.lid_url)
         m, n = lay["module"], lay["n"]
@@ -691,11 +697,14 @@ def build_lid_marks(p: BitHolderParams):
     if "caption" in lay:
         black_solids.append(Pos(0, 0, z0) * extrude(Pos(0, lay["caption"]) * printable_text(
             p.lid_caption.strip(), LID_CAPTION_SIZE, align=(Align.CENTER, Align.CENTER)), amount=LID_MARK_DEPTH))
+    if "heading" in lay:
+        blue.append(Pos(0, 0, z0) * extrude(Pos(0, lay["heading"]) * printable_text(
+            p.lid_heading.strip(), LID_TITLE_SIZE, align=(Align.CENTER, Align.CENTER)), amount=LID_MARK_DEPTH))
     if "title" in lay:
         red.append(Pos(0, 0, z0) * extrude(Pos(0, lay["title"]) * printable_text(p.lid_title.strip(), LID_TITLE_SIZE,
                                                                                     align=(Align.CENTER, Align.CENTER)),
                                           amount=LID_MARK_DEPTH))
-    return black_solids, red
+    return black_solids, red, blue
 
 
 def build_bits(p: BitHolderParams):
@@ -717,10 +726,10 @@ def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
         filling.label, filling.color = "labels", LABEL_COLOUR
         children.append(filling)
     lid = build_lid(p)
-    black, red = build_lid_marks(p)
-    marks = [(black, "lid_marks", LID_MARK_COLOUR), (red, "lid_title", LID_TITLE_COLOUR)]
-    if black or red:
-        lid = lid - black - red
+    black, red, blue = build_lid_marks(p)
+    marks = [(black, "lid_marks", LID_MARK_COLOUR), (red, "lid_title", LID_TITLE_COLOUR), (blue, "lid_heading", LID_HEADING_COLOUR)]
+    if black or red or blue:
+        lid = lid - black - red - blue
     if assembled:
         bits = Part(Compound([s for b in build_bits(p) for s in b.solids()]).wrapped)
         bits.label, bits.color = "bits", BIT_COLOUR
