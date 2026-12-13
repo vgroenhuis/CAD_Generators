@@ -28,6 +28,7 @@ const TYPE_KEY = "game-tiles-tile-type";  // the last chosen tile type, shown ag
 const SHOW_MIRROR_KEY = "game-tiles-show-mirror";
 const showMirrorBox = document.getElementById("show_mirror");
 const laserAssembledBox = document.getElementById("laser_assembled");
+const tagCubesBox = document.getElementById("tag_cubes");  // the laser demo set on AprilTag cubes
 laserAssembledBox.addEventListener("change", () => onGenerate());
 try {
 	showMirrorBox.checked = localStorage.getItem(SHOW_MIRROR_KEY) === "1";
@@ -137,6 +138,7 @@ function parseNumber(text) {
 
 function readParams() {
 	const params = { tile_type: typeSelect.value, shape: shapeSelect.value, base_colour: baseSelect.value, mirror_colour: mirrorColourSelect.value, mirror_colour2: mirrorColour2Select.value };
+	if (typeSelect.value === "laser_set" && tagCubesBox.checked) params.tag_cubes = true;
 	for (const id of NUMBER_FIELDS) {
 		if (id === "length" && shapeSelect.value !== "rectangle") continue;
 		const value = parseNumber(document.getElementById(id).value);
@@ -446,6 +448,7 @@ async function setup() {
 	if (fromUrl.has("base_colour") && (fromUrl.get("base_colour") === "" || defaults.colours.includes(fromUrl.get("base_colour")))) {
 		baseSelect.value = fromUrl.get("base_colour");
 	}
+	tagCubesBox.checked = fromUrl.get("tag_cubes") === "true";
 	if (defaults.colours.includes(fromUrl.get("mirror_colour"))) mirrorColourSelect.value = fromUrl.get("mirror_colour");
 	if (defaults.colours.includes(fromUrl.get("mirror_colour2"))) mirrorColour2Select.value = fromUrl.get("mirror_colour2");
 	for (const id of NUMBER_FIELDS) {
@@ -472,6 +475,7 @@ function restoreDefaults() {
 	baseSelect.value = startDefaults.base_colour;
 	mirrorColourSelect.value = startDefaults.mirror_colour;
 	mirrorColour2Select.value = startDefaults.mirror_colour2;
+	tagCubesBox.checked = false;
 	for (const id of NUMBER_FIELDS) document.getElementById(id).value = String(startDefaults[id]);
 	for (const id of SURFACE_FIELDS) document.getElementById(id).value = "";
 	// The address no longer describes the tile shown (it may have come from the stored tiles).
@@ -505,6 +509,11 @@ function updateTypeFields() {
 	document.getElementById("base-box").hidden = connector;
 	document.getElementById("rough-box").hidden = connector || set;
 	document.getElementById("count").disabled = set;
+	// On AprilTag cubes the set's holders stand on white cubes as high as the tile is wide.
+	document.getElementById("tag-cubes-row").hidden = !set;
+	const cubes = set && tagCubesBox.checked;
+	document.getElementById("thickness").disabled = cubes;
+	baseSelect.disabled = cubes;
 }
 
 typeSelect.addEventListener("change", () => {
@@ -520,6 +529,10 @@ typeSelect.addEventListener("change", () => {
 	onGenerate();
 });
 baseSelect.addEventListener("change", onGenerate);
+tagCubesBox.addEventListener("change", () => {
+	updateTypeFields();
+	onGenerate();
+});
 mirrorColourSelect.addEventListener("change", onGenerate);
 mirrorColour2Select.addEventListener("change", onGenerate);
 shapeSelect.addEventListener("change", () => {

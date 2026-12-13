@@ -5,7 +5,8 @@ preview, 3MF and STEP, a thumbnail, and the list of stored tiles (/stored).
 All endpoints except /defaults take the tile parameters as query parameters: tile_type,
 shape, size, length (rectangle only), thickness, inlay_depth, count, seed and base_colour
 (and wall and clearance for connectors, mirror_rib, mirror_handle, mirror_colour and mirror_colour2 for the mirror holder; cell_rib, cell_rib_width,
-cover_gap and keycap_clearance for the laser holder; a set takes its holders' settings). The files
+cover_gap and keycap_clearance for the laser holder; a set takes its holders' settings, and tag_cubes=true puts
+the laser demo set's holders on AprilTag cubes, ids LASER_SET_TAGS, thickness = size). The files
 hold one body per colour, named after it. Built models and their files are cached (see
 web_app/model_cache.py); the default tile is made when the server starts.
 """
@@ -110,6 +111,7 @@ def _params(
 	mirror_colour2: str = Query(TileParams.mirror_colour2, max_length=20),  # mirror and mask holder
 	mask_clearance: float = Query(TileParams.mask_clearance, ge=0, le=100),  # mask holder only
 	mask_fill: float = Query(TileParams.mask_fill, ge=0, le=100),  # mask holder only
+	tag_cubes: bool = Query(TileParams.tag_cubes),  # laser demo set only: the holders on AprilTag cubes
 ) -> TileParams:
 	if tile_type == "connector":  # the connector with a ledge is gone: old links get the one that replaced it
 		tile_type = "connector_corners"
@@ -133,6 +135,10 @@ def _params(
 	is_set = tile_type in SET_TYPES  # a set (of holders) uses their settings, but its own handle colours
 	if is_set:
 		count, rough_depth, rough_size, hill_height = 1, -1.0, -1.0, -1.0
+	if not is_set:
+		tag_cubes = False
+	elif tag_cubes:  # the cubes are as thick as they are wide, all white
+		thickness, base_colour = size, DEFAULT.base_colour
 	if tile_type not in MIRROR_TYPES:
 		mirror_colour, mirror_colour2 = DEFAULT.mirror_colour, DEFAULT.mirror_colour2
 		if not is_set:
@@ -147,7 +153,7 @@ def _params(
 	p = TileParams(tile_type, shape, size, length, thickness, inlay_depth, count, seed, wall, clearance, base_colour,
 				   rough_depth, rough_size, hill_height, mirror_rib, mirror_handle, mirror_colour,
 				   mask_count, cell_rib, cell_rib_width, cover_gap, keycap_clearance, mask_thickness, mask_columns, mask_rows,
-				   mask_bar, mask_clearance, mirror_colour2, mask_fill)
+				   mask_bar, mask_clearance, mirror_colour2, mask_fill, tag_cubes)
 	try:
 		validate(p)
 	except ValueError as exc:
@@ -157,7 +163,7 @@ def _params(
 
 # Settings added later: left out of the key at their default, so tiles stored before keep theirs.
 LATER_FIELDS = ("mirror_rib", "mirror_handle", "mirror_colour", "mask_count", "cell_rib", "cell_rib_width", "cover_gap", "keycap_clearance",
-				"mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mirror_colour2", "mask_clearance", "mask_fill")
+				"mask_thickness", "mask_columns", "mask_rows", "mask_bar", "mirror_colour2", "mask_clearance", "mask_fill", "tag_cubes", "tag_id")
 
 
 def _key(p: TileParams) -> tuple:

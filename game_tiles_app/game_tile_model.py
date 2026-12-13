@@ -85,6 +85,8 @@ class TileParams:
     mask_clearance: float = 0.2  # mask holder only: play between the mask and the rim, so it slides in and out
     mirror_colour2: str = "green"  # mirror and mask holder: the colour of the band below the handle's top (with mirror_colour, a code)
     mask_fill: float = 0.3  # mask holder only: the chance that a cell of an example mask is left solid (no hole)
+    tag_cubes: bool = False  # laser demo set only: each holder on an AprilTag cube (LASER_SET_TAGS) instead of a flat tile
+    tag_id: int = -1  # a holder on an AprilTag cube (as size, thickness = size) with this tag16h5 id; -1: a flat tile (set by set_members)
 
 
 # Colour names (also the body names in the 3MF and STEP files) and their preview colours.
@@ -1737,6 +1739,9 @@ SET_TYPES = ("laser_set",)
 LASER_SET_MIRRORS = (("blue", "blue"), ("red", "red"), ("green", "green"), ("orange", "orange"), ("yellow", "yellow"))  # the five mirrors' handle tops (upper, lower band)
 LASER_SET_MASK = ("black", "black")
 LASER_SET_WAFER = ("dark_grey", "dark_grey")
+# With tag_cubes, each holder stands on an AprilTag cube (tag16h5) with these ids, so a camera
+# can track it: the laser 0, the wafer 1, the reticle (mask) 2, the five mirrors 3 to 7.
+LASER_SET_TAGS = {"laser_holder": 0, "wafer_holder": 1, "mask_holder": 2, "mirror_holder": (3, 4, 5, 6, 7)}
 
 
 def _code_text(code: tuple[str, str]) -> str:
@@ -1751,12 +1756,43 @@ def _set_build(c: Ctx) -> Design:
 
 def set_members(p: TileParams) -> list[TileParams]:
     """The tiles of a set (p.tile_type in SET_TYPES), one each, with p's other settings; in
-    print order: the mask holder, the laser holder and the wafer holder, then the mirrors."""
-    one = replace(p, count=1)
-    return ([replace(one, tile_type="mask_holder", mirror_colour=LASER_SET_MASK[0], mirror_colour2=LASER_SET_MASK[1]),
-             replace(one, tile_type="laser_holder"),
-             replace(one, tile_type="wafer_holder", mirror_colour=LASER_SET_WAFER[0], mirror_colour2=LASER_SET_WAFER[1])]
-            + [replace(one, tile_type="mirror_holder", mirror_colour=a, mirror_colour2=b) for a, b in LASER_SET_MIRRORS])
+    print order: the mask holder, the laser holder and the wafer holder, then the mirrors. With
+    p.tag_cubes each one is a cube (thickness = size) with its tag (LASER_SET_TAGS)."""
+    one = replace(p, count=1, tag_cubes=False, tag_id=-1)
+    members = ([replace(one, tile_type="mask_holder", mirror_colour=LASER_SET_MASK[0], mirror_colour2=LASER_SET_MASK[1]),
+                replace(one, tile_type="laser_holder"),
+                replace(one, tile_type="wafer_holder", mirror_colour=LASER_SET_WAFER[0], mirror_colour2=LASER_SET_WAFER[1])]
+               + [replace(one, tile_type="mirror_holder", mirror_colour=a, mirror_colour2=b) for a, b in LASER_SET_MIRRORS])
+    if p.tag_cubes:
+        mirror_ids = iter(LASER_SET_TAGS["mirror_holder"])
+        members = [replace(m, thickness=p.size, tag_id=next(mirror_ids) if m.tile_type == "mirror_holder" else LASER_SET_TAGS[m.tile_type])
+                   for m in members]
+    return members
+
+
+def _design(c: Ctx) -> Design:
+    """The tile's design; on an AprilTag cube (tag_id >= 0) all white (so the tags have their white
+    margin), with the tag on the four side faces (turned a quarter turn more on each, so a camera
+    can tell them apart), the id on the bottom with red (+X) and green (+Y) arrows, as the AprilTag
+    cube page makes by default (apriltag_cube_app.side_tag_inlays); the holder's red and green dots
+    are the cube's edge dots."""
+    design = TILE_TYPES[c.p.tile_type].build(c)
+    if c.p.tag_id < 0:
+        return design
+    from apriltag_cube_app.apriltag_cube_model import side_tag_inlays
+    design.base = "white"
+    size = c.p.size
+    black, arrows = side_tag_inlays(c.p.tag_id, size)
+    place = Pos(0, c.cy, size / 2)
+    edge = [("black", Part((place * black).wrapped), "tag")]
+    dots = {e[0]: e[1] for e in design.edge if len(e) > 2 and e[2] == "dot"}
+    for colour, arrow in zip(("red", "green"), arrows):
+        arrow = Part((place * arrow).wrapped)
+        if colour in dots:  # the arrow ends at the dot: no volume in both
+            arrow = Part((arrow - dots[colour]).wrapped)
+        edge.append((colour, arrow, "dot"))
+    design.edge = design.edge + edge
+    return design
 
 
 SET_ROWS = (3, 5)  # members per row of the print: the mask, laser and wafer holders, then the mirrors
@@ -2755,11 +2791,22 @@ def validate(p: TileParams) -> None:
             raise ValueError("The laser demo set needs square or rectangular tiles (the laser holder does).")
         if p.count != 1:
             raise ValueError("A set is made one at a time.")
+        if p.tag_cubes and p.shape != "square":
+            raise ValueError("On AprilTag cubes the set needs square tiles (the cube's side is the tile's side).")
         for m in set_members(p):
             validate(m)
         return
     if p.shape not in SHAPES:
         raise ValueError(f"Unknown shape '{p.shape}'; choose one of: {', '.join(SHAPES)}.")
+    if p.tag_cubes:
+        raise ValueError("Only the laser demo set can stand on AprilTag cubes.")
+    if p.tag_id >= 0:
+        if p.tile_type not in MIRROR_TYPES + ("laser_holder",):
+            raise ValueError("Only the holders can stand on an AprilTag cube.")
+        if p.shape != "square" or p.thickness != p.size:
+            raise ValueError("A holder on an AprilTag cube needs a square tile as thick as it is wide.")
+        if p.tag_id > 29:
+            raise ValueError("Tag16h5 ids go from 0 to 29.")
     if p.rough_depth > 2:
         raise ValueError("Roughness depth can be at most 2 mm.")
     if p.rough_size > 0 and not 0.5 <= p.rough_size <= 50:
@@ -2880,7 +2927,7 @@ def _bodies(p: TileParams, seed: int, assembled: bool = False) -> dict[str, list
     c = Ctx(p, seed, assembled)
     if p.tile_type in CONNECTOR_TYPES:
         return {CONNECTOR_COLOUR: [_connector_body(c)]}
-    design = TILE_TYPES[p.tile_type].build(c)
+    design = _design(c)
     top, depth = p.thickness, p.inlay_depth
     # Clip every region to the tile, and let later layers cover earlier ones.
     regions = []
@@ -2983,7 +3030,7 @@ BASE_LAYER = 0.2  # mm; the bottom body ends on a multiple of this
 def _base_split(p: TileParams, design: Design, lowest: float) -> float:
     """Height of the bottom body in base_colour (0: none): below `lowest` (the lowest point of
     the top) by at least one layer, on a layer boundary, and at least two layers thick."""
-    if not p.base_colour or p.base_colour == design.base:
+    if not p.base_colour or p.base_colour == design.base or p.tag_id >= 0:  # an AprilTag cube is all white
         return 0.0
     split = math.floor((lowest - BASE_LAYER) / BASE_LAYER + 1e-6) * BASE_LAYER
     return round(split, 3) if split >= 2 * BASE_LAYER - 1e-9 else 0.0
@@ -3017,7 +3064,7 @@ def colors_used(p: TileParams) -> list[str]:
         for m in set_members(p):
             names += [n for n in colors_used(m) if n not in names]
         return names
-    design = TILE_TYPES[p.tile_type].build(Ctx(p, p.seed))
+    design = _design(Ctx(p, p.seed))
     names = [design.base]
     for layer in design.layers:
         if layer.color not in names and (layer.region is not None or layer.solids):
@@ -3025,7 +3072,7 @@ def colors_used(p: TileParams) -> list[str]:
     for name, *_ in design.edge + design.loose:
         if name not in names:
             names.append(name)
-    if p.tile_type not in CONNECTOR_TYPES and p.base_colour and p.base_colour != design.base:
+    if p.tile_type not in CONNECTOR_TYPES and p.tag_id < 0 and p.base_colour and p.base_colour != design.base:
         names = [p.base_colour] + [n for n in names if n != p.base_colour]
     return names
 
@@ -3130,11 +3177,18 @@ def describe(p: TileParams, colors: list[str] | None = None) -> str:
         return (f"{n}: {t.description}; for {p.shape} tiles, {dims}: {p.wall:g} mm wall, {p.clearance:g} mm clearance, "
                 f"so the outside is {p.clearance + p.wall:g} mm larger on every side. Print it standing as shown.")
     colors = colors if colors is not None else colors_used(p)
+    if p.tile_type in SET_TYPES and p.tag_cubes:
+        mirrors = LASER_SET_TAGS["mirror_holder"]
+        return (f"{t.title}: {t.description}. Each holder stands on a {p.size:g} mm AprilTag cube (tag16h5, the tag on the four "
+                f"sides, turned a quarter turn more on each; the id with red +X and green +Y arrows on the bottom): laser "
+                f"{LASER_SET_TAGS['laser_holder']}, wafer {LASER_SET_TAGS['wafer_holder']}, reticle (mask) {LASER_SET_TAGS['mask_holder']}, "
+                f"mirrors {mirrors[0]} to {mirrors[-1]} (in the order of their colours). "
+                f"{len(colors)} colours: {', '.join(c.replace('_', ' ') for c in colors)}.")
     if p.tile_type in SET_TYPES:
         return (f"{t.title}: {t.description}; {p.shape}, {dims}, {p.thickness:g} mm thick. "
                 f"{len(colors)} colours: {', '.join(c.replace('_', ' ') for c in colors)}.")
     bottom = (f" The bottom (below everything you see on top) is a body of its own in {p.base_colour.replace('_', ' ')}, "
-              f"to save the scarcer colours." if colors[0] == p.base_colour and p.base_colour else "")
+              f"to save the scarcer colours." if colors[0] == p.base_colour and p.base_colour and p.tag_id < 0 else "")
     return (f"{n}: {t.title.lower()}, {t.description}; {p.shape}, {dims}, {p.thickness:g} mm thick. "
             f"{len(colors)} colours: {', '.join(c.replace('_', ' ') for c in colors)} (bottom first).{bottom}")
 

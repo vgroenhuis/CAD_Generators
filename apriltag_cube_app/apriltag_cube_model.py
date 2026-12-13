@@ -469,6 +469,25 @@ def _build_cube_bodies(ids: list[int], size: float, depth: float, label: str | N
     return white, black
 
 
+def side_tag_inlays(tag_id: int, size: float, depth: float = DEFAULT_DEPTH, label: str | None = None,
+                    bottom_axes: bool = True) -> tuple[Part, list[Part]]:
+    """The inlays of a cube centred on the origin that carries something on its top face (e.g. a
+    game tile's holder): tag_id on the four side faces, turned as with rotate_sides (SIDE_TURNS),
+    none on the top; the label (None: the tag id) on the bottom face. Returns the black solid
+    (tag cells and label) and, with bottom_axes, the red (+X) and green (+Y) arrows on the
+    bottom face (the label in the half they leave free), as on the AprilTag cube page's default
+    cube. Nothing is cut: the caller cuts them out of its white body."""
+    _check_dimensions(size, depth)
+    cells = _face_cells(tag_id, size, depth)
+    parts = [placement * Rot(0, 0, turn) * b for placement, turn in zip(_FACE_PLACEMENTS[:4], SIDE_TURNS) for b in cells]
+    text = (str(tag_id) if label is None else label).strip()
+    if text:
+        zone = _bottom_label_zone(size) if bottom_axes else None
+        parts += [_BOTTOM_PLACEMENT * b for b in _label_cells(text, size, depth, zone)]
+    black = Part(parts[0].fuse(*parts[1:]).clean().wrapped)
+    return black, list(_bottom_arrows(size, depth)) if bottom_axes else []
+
+
 def _cut_arrows(white: Part, arrows: list[Part]) -> Part:
     """Remove the volume where the arrow tails overlap the white body.
 
