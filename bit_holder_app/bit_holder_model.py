@@ -93,7 +93,7 @@ class BitHolderParams:
     font_size: float = 8.0
     label_depth: float = 0.6  # engraved (0: no labels)
     label_raise: float = 0.2  # mm the labels' filling stands above the top
-    large_handles: int = 2
+    large_handles: int = 6
     large_diameter: float = 22.0  # printed handle (its largest diameter)
     small_handles: int = 4
     small_diameter: float = 14.0
