@@ -52,9 +52,13 @@ def _params(
 		head_diameter, head_height = DEFAULT.head_diameter, DEFAULT.head_height
 	if bore_depth == 0:
 		bore_diameter = DEFAULT.bore_diameter
-	p = HolderHandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count,
-	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, bolt_length, bolt_hole,
-	                       head_diameter, head_height)
+	p = HolderHandleParams(
+		diameter=diameter, length=length, taper_length=taper_length, tip_diameter=tip_diameter, knurl=knurl,
+		knurl_depth=knurl_depth, knurl_count=knurl_count, bore_diameter=bore_diameter, bore_depth=bore_depth,
+		hex_size=hex_size, hex_depth=hex_depth, hex_reliefs=hex_reliefs, hex_relief=hex_relief, cap=cap,
+		cap_height=cap_height, bolt_length=bolt_length, bolt_hole=bolt_hole, head_diameter=head_diameter,
+		head_height=head_height,
+	)
 	try:
 		validate(p)
 	except ValueError as exc:
