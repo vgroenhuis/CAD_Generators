@@ -7,7 +7,7 @@ import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder-handle";
 const NUMBER_FIELDS = ["diameter", "length", "taper_length", "tip_diameter", "knurl_depth", "knurl_count",
-	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief", "cap_height", "bolt_length", "bolt_hole"];
+	"bore_diameter", "bore_depth", "hex_size", "hex_depth", "hex_relief", "cap_height", "bolt_length", "bolt_hole", "head_diameter", "head_height"];
 const INTEGER_FIELDS = ["knurl_count"];
 const inputs = Object.fromEntries(NUMBER_FIELDS.map((id) => [id, document.getElementById(id)]));
 const generateBtn = document.getElementById("generate-btn");
@@ -98,7 +98,7 @@ function parseNumber(text, negative = false) {
 function updateFields() {
 	inputs.knurl_depth.disabled = inputs.knurl_count.disabled = !knurlInput.checked;
 	inputs.hex_relief.disabled = !reliefsInput.checked;
-	inputs.cap_height.disabled = inputs.bolt_length.disabled = inputs.bolt_hole.disabled = !capInput.checked;
+	for (const id of ["cap_height", "bolt_length", "bolt_hole", "head_diameter", "head_height"]) inputs[id].disabled = !capInput.checked;
 	assembledInput.disabled = !capInput.checked;
 	inputs.tip_diameter.disabled = parseNumber(inputs.taper_length.value) === 0;
 	inputs.bore_diameter.disabled = parseNumber(inputs.bore_depth.value) === 0;

@@ -38,7 +38,8 @@ def _params(
 	hex_size: float = Query(...), hex_depth: float = Query(...), hex_reliefs: bool = Query(DEFAULT.hex_reliefs),
 	hex_relief: float = Query(DEFAULT.hex_relief), cap: bool = Query(DEFAULT.cap),
 	cap_height: float = Query(DEFAULT.cap_height), bolt_length: float = Query(DEFAULT.bolt_length),
-	bolt_hole: float = Query(DEFAULT.bolt_hole),
+	bolt_hole: float = Query(DEFAULT.bolt_hole), head_diameter: float = Query(DEFAULT.head_diameter),
+	head_height: float = Query(DEFAULT.head_height),
 ) -> HolderHandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
@@ -48,10 +49,12 @@ def _params(
 		hex_relief = DEFAULT.hex_relief
 	if not cap:
 		cap_height, bolt_length, bolt_hole = DEFAULT.cap_height, DEFAULT.bolt_length, DEFAULT.bolt_hole
+		head_diameter, head_height = DEFAULT.head_diameter, DEFAULT.head_height
 	if bore_depth == 0:
 		bore_diameter = DEFAULT.bore_diameter
 	p = HolderHandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count,
-	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, bolt_length, bolt_hole)
+	                       bore_diameter, bore_depth, hex_size, hex_depth, hex_reliefs, hex_relief, cap, cap_height, bolt_length, bolt_hole,
+	                       head_diameter, head_height)
 	try:
 		validate(p)
 	except ValueError as exc:

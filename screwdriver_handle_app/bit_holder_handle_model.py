@@ -22,9 +22,9 @@
 
     With `cap` (on by default), a flattened dome (`cap_height` high, as wide as the handle's
     bottom face, that is the knurl's grooves) is
-    bolted on the bottom, for the palm, with a cheese head M4 bolt (ISO 1207 / ISO 14580, head
-    7 x 2.6 mm; `bolt_length` under the head) through its middle, its head in a counterbore a
-    little below the dome's top, into a pilot hole in the handle (`bolt_hole` across: the bolt
+    bolted on the bottom, for the palm, with a cheese head M4 bolt (head `head_diameter` x
+    `head_height`; `bolt_length` under the head) through its middle, its head in a counterbore
+    (HEAD_CLEARANCE wider) a little below the dome's top, into a pilot hole in the handle (`bolt_hole` across: the bolt
     cuts its own thread in 100% infill; larger for a heat-set insert), with a 45 degree conical
     end so it prints without supports. The cap prints dome up (the counterbore opens upwards).
 
@@ -52,9 +52,7 @@ CAP_COLOUR = Color(0.3, 0.3, 0.32)
 BOLT_COLOUR = Color(0.55, 0.56, 0.6)
 BOLT_D = 4.0  # M4
 BOLT_CLEARANCE = 4.4  # mm, the hole through the cap
-HEAD_D = 7.0  # mm, a cheese head M4's head (ISO 1207 / ISO 14580)
-HEAD_K = 2.6  # mm, its height
-COUNTERBORE = 7.6  # mm, the counterbore for the head
+HEAD_CLEARANCE = 0.6  # mm, the counterbore is this much wider than the bolt's head
 HEAD_SINK = 0.3  # mm, the head's top below the dome's top
 KNURL_TOP_GAP = 0.5  # mm of smooth collar between the knurl and the rounded top edge
 HOLE_SPARE = 2.0  # mm of pilot hole beyond the bolt's tip
@@ -86,6 +84,8 @@ class HolderHandleParams:
     cap: bool = True  # a domed cap screwed on the bottom
     cap_height: float = 6.0
     bolt_length: float = 16.0  # a cheese head M4 bolt, under the head
+    head_diameter: float = 8.0  # its head (as measured; ISO 1207 says 7)
+    head_height: float = 3.1  # (the counterbore's depth below HEAD_SINK; a little more than the head does no harm)
     bolt_hole: float = 3.8  # the pilot hole in the handle (the bolt cuts its own thread; ~5.6 for a heat-set insert)
 
 
@@ -122,7 +122,7 @@ def head_top(p: HolderHandleParams) -> float:
 
 def counterbore_floor(p: HolderHandleParams) -> float:
     """The counterbore's floor (under the bolt's head), above the cap's flat face."""
-    return head_top(p) - HEAD_K
+    return head_top(p) - p.head_height
 
 
 def bolt_in_handle(p: HolderHandleParams) -> float:
@@ -168,6 +168,10 @@ def validate(p: HolderHandleParams) -> None:
         if counterbore_floor(p) < 1.5:
             raise ValueError(f"The cap is too low for the bolt's head: make it at least "
                              f"{math.ceil(2 * (p.cap_height - counterbore_floor(p) + 1.5)) / 2:g} mm high.")
+        if not 5 <= p.head_diameter <= 12 or not 1 <= p.head_height <= 8:
+            raise ValueError("The bolt's head must be 5 to 12 mm across and 1 to 8 mm high.")
+        if p.head_diameter + HEAD_CLEARANCE > cap_diameter(p) - 4:
+            raise ValueError("The bolt's head is too wide for the cap.")
         if not 3 <= p.bolt_hole <= 7:
             raise ValueError("The bolt's hole in the handle must be 3 to 7 mm across.")
         if not 6 <= bolt_in_handle(p) <= 60:
@@ -245,18 +249,18 @@ def build_cap(p: HolderHandleParams) -> Part:
     dome = revolve(Plane.XZ * make_face(profile), Axis.Z)
     # The bolt's clearance hole and the counterbore for its head, the head's top HEAD_SINK below
     # the dome's top (prints dome up: the counterbore's floor faces up).
-    rc, rb, fl = BOLT_CLEARANCE / 2, COUNTERBORE / 2, counterbore_floor(p)
+    rc, rb, fl = BOLT_CLEARANCE / 2, (p.head_diameter + HEAD_CLEARANCE) / 2, counterbore_floor(p)
     hole = revolve(Plane.XZ * Polygon((0, -1), (rc, -1), (rc, fl), (rb, fl), (rb, h + 1), (0, h + 1), align=None),
                    Axis.Z)
     return Part((dome - hole).wrapped)
 
 
-def m4_bolt(length: float) -> Part:
-    """A cheese head M4 bolt (ISO 14580, a plain shank without a thread, `length` under the head),
-    for the page's preview: its head's top at z = 0, pointing down."""
-    head = Pos(0, 0, -HEAD_K) * extrude(Circle(HEAD_D / 2), amount=HEAD_K)
+def m4_bolt(length: float, head_d: float, head_k: float) -> Part:
+    """A cheese head M4 bolt (a plain shank without a thread, `length` under the head), for the
+    page's preview: its head's top at z = 0, pointing down."""
+    head = Pos(0, 0, -head_k) * extrude(Circle(head_d / 2), amount=head_k)
     head -= Pos(0, 0, -1.3) * extrude(RegularPolygon(1.9, 6), amount=2)  # (a hexagon for the T20 recess)
-    shank = Pos(0, 0, -HEAD_K - length) * extrude(Circle(BOLT_D / 2 - 0.1), amount=length)
+    shank = Pos(0, 0, -head_k - length) * extrude(Circle(BOLT_D / 2 - 0.1), amount=length)
     return Part((head + shank).wrapped)
 
 
@@ -270,7 +274,7 @@ def build_holder_handle(p: HolderHandleParams, assembled: bool = False) -> Compo
         d = p.diameter
         if assembled:
             cap = Part((Pos(0, 0, -0.02) * Rot(180, 0, 0) * build_cap(p)).wrapped)
-            bolt = Part((Pos(0, 0, -head_top(p) - 0.04) * Rot(180, 0, 0) * m4_bolt(p.bolt_length)).wrapped)
+            bolt = Part((Pos(0, 0, -head_top(p) - 0.04) * Rot(180, 0, 0) * m4_bolt(p.bolt_length, p.head_diameter, p.head_height)).wrapped)
             bolt.label, bolt.color = "bolt", BOLT_COLOUR
         else:
             cap, bolt = Part((Pos(d + 6, 0, 0) * build_cap(p)).wrapped), None
@@ -331,7 +335,8 @@ def describe(p: HolderHandleParams) -> str:
              f"Solid below the socket ({lay.hex_bottom:g} mm). Print with 100% infill.")
     if p.cap:
         text += (f" Domed cap Ø{cap_diameter(p):g} x {p.cap_height:g} mm, printed dome up, bolted on the bottom with a "
-                 f"cheese head M4 x {p.bolt_length:g} bolt (ISO 1207 / 14580), its head in a Ø{COUNTERBORE:g} mm "
+                 f"cheese head M4 x {p.bolt_length:g} bolt, its Ø{p.head_diameter:g} x {p.head_height:g} mm head in a "
+                 f"Ø{p.head_diameter + HEAD_CLEARANCE:g} mm "
                  f"counterbore {HEAD_SINK:g} mm below the dome's top; it goes "
                  f"{bolt_in_handle(p):.1f} mm into the handle, "
                  + (f"into a Ø{p.bolt_hole:g} mm pilot hole, and cuts its own thread." if p.bolt_hole < BOLT_D
