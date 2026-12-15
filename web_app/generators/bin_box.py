@@ -33,16 +33,20 @@ def _params(
 	thumb_width: float = Query(DEFAULT.thumb_width), thumb_depth: float = Query(DEFAULT.thumb_depth),
 	lid: bool = Query(DEFAULT.lid), lid_height: float = Query(DEFAULT.lid_height),
 	lid_clearance: float = Query(DEFAULT.lid_clearance), inner_wall_drop: float = Query(DEFAULT.inner_wall_drop),
+	side_ribs: float = Query(DEFAULT.side_ribs),
 	lid_art: str = Query(DEFAULT.lid_art, max_length=20),
 ) -> BinBoxParams:
 	if not lid:  # one cache entry
 		lid_height, lid_clearance, lid_art = DEFAULT.lid_height, DEFAULT.lid_clearance, DEFAULT.lid_art
+	if inner_wall_drop == 0:  # one cache entry
+		side_ribs = DEFAULT.side_ribs
 	if not thumb_cut:  # one cache entry
 		thumb_width, thumb_depth = DEFAULT.thumb_width, DEFAULT.thumb_depth
 	p = BinBoxParams(width=width, depth=depth, height=height, wall=wall, floor=floor, inner_wall=inner_wall,
 	                 columns=columns, rows=rows, corner_radius=corner_radius, thumb_cut=thumb_cut,
 	                 thumb_width=thumb_width, thumb_depth=thumb_depth, lid=lid, lid_height=lid_height,
-	                 lid_clearance=lid_clearance, inner_wall_drop=inner_wall_drop, lid_art=lid_art)
+	                 lid_clearance=lid_clearance, inner_wall_drop=inner_wall_drop, side_ribs=side_ribs,
+	                 lid_art=lid_art)
 	try:
 		validate(p)
 	except ValueError as exc:

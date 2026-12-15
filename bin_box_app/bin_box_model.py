@@ -14,7 +14,9 @@
         notch's width behind the front wall and rise back to the top at 45 degrees (a chamfer).
 
     The inner walls can end below the box's top (inner_wall_drop), so things in the bins are
-    easier to get hold of.
+    easier to get hold of. With side_ribs they do so in the middle only: where an inner wall meets
+    the outer wall it keeps the box's full height and slopes down over side_ribs mm, a diagonal
+    rib that keeps the outer wall from being squeezed in.
 
     Optionally with a lid (lid): a cap that slips over the box's top, its top `floor` thick and
     its skirt `wall` thick, `lid_height` high outside, `lid_clearance` wider than the box all
@@ -55,6 +57,7 @@ class BinBoxParams:
     lid_height: float = 12.0  # mm, the lid outside, its top included
     lid_clearance: float = 0.2  # mm, between the box and the lid's skirt, all round
     inner_wall_drop: float = 0.0  # mm, the inner walls' top below the box's top (0: as high as the box)
+    side_ribs: float = 0.0  # mm, how far the diagonal ribs reach in from the outer wall where the inner walls are lowered (0: none)
     lid_art: str = ""  # cartoon artwork inlaid in the lid's top (lid_art.ARTS), "" for none
 
 
@@ -67,7 +70,8 @@ PRESETS = {
                                                            thumb_cut=False, lid=True),
     # 44 mm bins for pieces 42.6 mm square (a 40 mm cube, a connector and a tile with its holder), 92.8 mm deep.
     "Game pieces: 8 on 40 mm cubes, with lid": BinBoxParams(width=182.8, depth=92.4, height=94.0, columns=4, rows=2,
-                                                             thumb_cut=False, lid=True, inner_wall_drop=72.8,
+                                                             thumb_cut=False, lid=True, inner_wall_drop=40.0,
+                                                             side_ribs=20.0,
                                                              lid_art="euv"),
     # 41 mm bins, 40.8 mm deep.
     "AprilTag cubes: 8 of 40 mm, with lid": BinBoxParams(width=170.8, depth=86.4, height=42.0, columns=4, rows=2,
@@ -106,6 +110,12 @@ def validate(p: BinBoxParams) -> None:
         raise ValueError("The corner radius must be at least 0 and less than half the box's width and depth.")
     if not 0 <= p.inner_wall_drop <= p.height - p.floor:
         raise ValueError(f"The inner walls can be lowered by 0 to {p.height - p.floor:g} mm (down to the floor).")
+    if p.side_ribs < 0:
+        raise ValueError("The side ribs must be at least 0 mm.")
+    if p.inner_wall_drop > 0 and p.side_ribs > 0:
+        spans = ([p.depth - 2 * p.wall] if p.columns > 1 else []) + ([p.width - 2 * p.wall] if p.rows > 1 else [])
+        if spans and p.side_ribs > min(spans) / 2:
+            raise ValueError(f"The side ribs can reach in at most {min(spans) / 2:g} mm (there they meet in the middle).")
     if p.lid:
         if not p.floor + 1 <= p.lid_height <= p.height + p.floor:
             raise ValueError(f"The lid must be between {p.floor + 1:g} mm (1 mm of skirt) and {p.height + p.floor:g} mm high "
@@ -147,7 +157,9 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     box = box - pockets
     if p.inner_wall_drop > 0:  # the inner walls end lower: the inside is open above them, wall to wall
         inside = _rounded(p.width - 2 * p.wall, p.depth - 2 * p.wall, r)
-        box = box - Pos(0, 0, p.height - p.inner_wall_drop) * extrude(inside, amount=p.inner_wall_drop + 1)
+        opening = Pos(0, 0, p.height - p.inner_wall_drop) * extrude(inside, amount=p.inner_wall_drop + 1)
+        ribs = _side_ribs(p, xs, ys)
+        box = box - (opening - ribs if ribs else opening)
     if p.thumb_cut:
         # Through the front wall, and back as far as the bins' rounded corners reach, so no
         # corner fill (where an inner wall meets the front wall) is left standing in it.
@@ -195,6 +207,28 @@ def build_bin_box(p: BinBoxParams) -> Compound:
     return Compound(children=children, label="bin_box")
 
 
+def _side_ribs(p: BinBoxParams, xs: list[float], ys: list[float]) -> list:
+    """What stays of the lowered inner walls at the outer walls: triangles, full height at the outer
+    wall, down to the lowered height side_ribs further in. As wide as the inner wall with the bins'
+    corner fills on both sides, so the ribs keep their fillets against the outer wall."""
+    if p.side_ribs <= 0:
+        return []
+    bw, bd = bin_size(p)
+    half = p.inner_wall / 2 + _bin_corner(p)
+    low = p.height - p.inner_wall_drop
+
+    def pair(span: float, plane: Plane):  # the ribs at both ends of an inner wall `span` long
+        e, top = span / 2, p.height + 2  # upright above the box's top, where there is nothing to keep
+        for s in (-1, 1):
+            points = [(s * (e + 1), low - 1), (s * (e - p.side_ribs), low - 1), (s * (e - p.side_ribs), low),
+                      (s * e, p.height), (s * e, top), (s * (e + 1), top)]
+            yield extrude(plane * Polygon(*points, align=None), amount=half, both=True)
+
+    ribs = [Pos(x + (bw + p.inner_wall) / 2, 0, 0) * rib for x in xs[:-1] for rib in pair(p.depth - 2 * p.wall, Plane.YZ)]
+    ribs += [Pos(0, y + (bd + p.inner_wall) / 2, 0) * rib for y in ys[:-1] for rib in pair(p.width - 2 * p.wall, Plane.XZ)]
+    return ribs
+
+
 def lid_size(p: BinBoxParams) -> tuple[float, float]:
     """The lid's outside width (X) and depth (Y)."""
     grow = 2 * (p.lid_clearance + p.wall)
@@ -225,6 +259,8 @@ def describe(p: BinBoxParams) -> str:
     thumbs = (f"a thumb cut ({p.thumb_width:g} x {p.thumb_depth:g} mm) in the middle of the front wall" if p.thumb_cut
               else "no thumb cut")
     lower = f" ending {p.inner_wall_drop:g} mm below the top" if p.inner_wall_drop > 0 else ""
+    if p.inner_wall_drop > 0 and p.side_ribs > 0 and n > 1:
+        lower += f" in the middle, with diagonal ribs up to the top at the outer walls (reaching in {p.side_ribs:g} mm)"
     lid = ""
     if p.lid:
         w, d = lid_size(p)
