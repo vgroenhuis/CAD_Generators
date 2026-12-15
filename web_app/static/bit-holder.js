@@ -6,13 +6,13 @@ import { loadDefaults } from "./defaults.js";
 import { showViewerError } from "./error-banner.js";
 
 const API = "api/bit-holder";
-const FIELDS = ["handle_columns", "column_gap", "bits", "pair_bits", "pair_font_size", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
+const FIELDS = ["handle_columns", "column_gap", "bits", "pair_bits", "pair_font_size", "pair_gap", "long_extra", "lid_clearance", "magnet_diameter", "magnet_depth", "hole_size", "hole_depth", "hole_relief", "bit_length", "large_handles", "large_diameter", "small_handles", "small_diameter",
 	"handle_clearance", "handle_depth", "bought", "bought_socket", "bought_handle", "bought_depth", "lid_thickness", "lid_wall",
 	"hinge_pin", "pin_fit", "pin_play", "font_size", "label_depth", "label_raise", "web"];
 const INTEGER_FIELDS = ["bits", "pair_bits", "large_handles", "small_handles", "bought", "handle_columns"];
 const SIGNED_FIELDS = ["pin_fit", "pin_play"];  // may be negative
 const labelsInput = document.getElementById("labels");
-const TEXT_FIELDS = ["torx_sizes", "hex_sizes", "lid_url", "lid_heading", "lid_title", "lid_caption", "lid_note"];  // free text, may be empty
+const TEXT_FIELDS = ["long_sizes", "torx_sizes", "hex_sizes", "lid_url", "lid_heading", "lid_title", "lid_caption", "lid_note"];  // free text, may be empty
 const iconsInput = document.getElementById("icons");
 const assembledInput = document.getElementById("assembled_view");
 const openInput = document.getElementById("lid_open");

@@ -82,6 +82,12 @@
 				<input type="text" inputmode="decimal" autocomplete="off" id="hole_relief" title="Round reliefs at the hex holes' corners, this wide: a printed hexagon's corners come out rounded and a bit's are sharp, so without them the bits sit too tight. 0: none."></div>
 				<div></div>
 			</div>
+			<div class="row">
+				<div><label for="long_sizes">Longer bits (sizes)</label>
+				<input type="text" autocomplete="off" id="long_sizes" title="Sizes whose bits are longer than the others, separated by commas: their holes are deeper, so the lid still closes. Empty: none."></div>
+				<div><label for="long_extra">Longer by (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="long_extra" title="How much longer those bits are, and how much deeper their holes."></div>
+			</div>
 			<label class="check" style="margin-top:12px"><input type="checkbox" id="icons"> Screw head icons (at the rows' ends)</label>
 
 			<h4>Torx and hex (rows in front)</h4>
@@ -95,6 +101,11 @@
 				<div><label for="pair_font_size">Font (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="pair_font_size" title="The torx and hex sizes' labels, under their bits (at least 4.2 mm: thinner strokes don't print)."></div>
 			</div>
+			<div class="row">
+				<div><label for="pair_gap">Extra gap (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="pair_gap" title="Between neighbouring sizes, on top of the web between the bits."></div>
+				<div></div>
+			</div>
 
 			<h3>Screwdriver handles (not covered)</h3>
 			<h4>Dimensions</h4>
@@ -106,7 +117,7 @@
 			</div>
 			<div class="row">
 				<div><label for="handle_clearance">Clearance (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="handle_clearance" title="Added to the printed (large and small) handles' diameters for their holes."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="handle_clearance" title="Added to the printed (large and small) handles' diameters for their holes; 0: exactly the diameter (printed handles come out slightly small)."></div>
 				<div><label for="handle_depth">Depth (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="handle_depth" title="The printed (large and small) handles' holes."></div>
 			</div>
@@ -129,7 +140,7 @@
 				<div><label for="bought">Number</label>
 				<input type="text" inputmode="numeric" autocomplete="off" id="bought" title="Wera (or other bought) screwdrivers, stored upright: the end of the handle in a socket."></div>
 				<div><label for="bought_socket">Socket (mm)</label>
-				<input type="text" inputmode="decimal" autocomplete="off" id="bought_socket" title="The socket for the end of the handle (Wera: 22 mm): measure it and add some clearance."></div>
+				<input type="text" inputmode="decimal" autocomplete="off" id="bought_socket" title="The socket for the end of the handle (Wera: 22 mm): exactly this wide, printed."></div>
 			</div>
 			<div class="row">
 				<div><label for="bought_handle">Handle (mm)</label>
@@ -162,6 +173,17 @@
 				<input type="text" inputmode="decimal" autocomplete="off" id="hinge_pin" title="The hinge pin's diameter: a 2 mm rod (e.g. steel), or 1.75 for a piece of filament."></div>
 				<div><label for="web">Web (mm)</label>
 				<input type="text" inputmode="decimal" autocomplete="off" id="web" title="Between neighbouring bit holes."></div>
+			</div>
+			<div class="row">
+				<div><label for="magnet_diameter">Magnet hole (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="magnet_diameter" title="Holes for two pairs of magnets, glued in, in the front corners of the base and the lid: 3.2 mm for 3 x 2 mm magnets; 0: none."></div>
+				<div><label for="magnet_depth">Hole depth (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="magnet_depth" title="Slightly deeper than the magnets are thick, so they don't stick out."></div>
+			</div>
+			<div class="row">
+				<div><label for="lid_clearance">Under lid (mm)</label>
+				<input type="text" inputmode="decimal" autocomplete="off" id="lid_clearance" title="Clearance between the base and the closed lid, also under its hinge, so it closes fully."></div>
+				<div></div>
 			</div>
 			<div class="subhead">Extra hinge pin clearance (mm, on the diameter)</div>
 			<div class="row">

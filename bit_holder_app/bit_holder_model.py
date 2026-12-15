@@ -21,7 +21,8 @@
           - per size a row of `bits` hexagonal holes (`hole_size` across flats, `hole_depth`
             deep; their flats face their neighbours in the row), `web` between neighbours, with
             a round relief (`hole_relief` across) at each corner, as in the Screwdriver Handle's
-            socket: a printed hexagon's corners come out rounded and a bit's are sharp;
+            socket: a printed hexagon's corners come out rounded and a bit's are sharp; the sizes
+            in `long_sizes` have longer bits: their holes are `long_extra` deeper;
           - the sizes' labels (`labels`), and icons, engraved, filled by a separate body (for a second
             colour; optional) that stands `label_raise` above the top;
           - behind the bits a ledge with the hinge's outer knuckles and the middle one;
@@ -30,6 +31,8 @@
       * the lid, upside down (its top on the bed): a box over the bits (`bit_length` tall bits
         standing `hole_depth` deep) that rests on the base, with two knuckles at the back on
         45 degree gussets, and a lip at the front to lift it by;
+        It closes to `lid_clearance` above the base. Magnets (glued in) in the front corners of
+        both keep it closed: in the lid in a post in each corner, as high as its walls;
       * the hinge pin: a 2 mm rod (`hinge_pin`; or 1.75 mm filament), pushed through the knuckles
         from the side. The base's knuckles hold it tightly, the lid's turn on it.
 
@@ -70,6 +73,7 @@ SIDE_GAP = 1.5  # mm between the lid's side and the screwdriver block
 HANDLE_GAP = 3.0  # mm between neighbouring screwdriver holes (their handles, for bought ones)
 BLOCK_MARGIN = 2.5  # mm between the screwdriver holes and the block's sides
 CORNER = 4.0  # mm, the base's vertical corners
+MAGNET_WALL = 1.2  # mm round the magnets' holes
 
 
 @dataclass
@@ -79,15 +83,21 @@ class BitHolderParams:
     torx_sizes: str = "T10, T15, T20, T25, T30"  # a row in front of them, from left to right ("": none)
     hex_sizes: str = "1.5, 2, 2.5, 3, 4, 5, 6"  # the front row, from left to right ("": none)
     pair_bits: int = 2  # per size in the torx and hex rows
+    pair_gap: float = 2.0  # mm between neighbouring sizes in those rows, on top of the web
     pair_font_size: float = 5.0  # mm, their labels (under each size's bits)
     icons: bool = True  # a screw head's icon at both ends of each row (slotted, Phillips, Pozidriv, torx; hex: left only)
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
     hole_relief: float = 0.4  # mm, round reliefs at the holes' corners (across; 0: none): bits' corners are sharp, printed ones round
     bit_length: float = 25.0  # the lid clears their tops
+    long_sizes: str = "PH0, PH00"  # sizes whose bits are longer ("": none)
+    long_extra: float = 5.0  # mm they're longer: their holes are this much deeper, so the lid clears them too
     web: float = 1.6  # mm between neighbouring bit holes
     lid_thickness: float = 2.0
     lid_wall: float = 1.6
+    lid_clearance: float = 0.2  # mm between the base's top and the closed lid (and its knuckles)
+    magnet_diameter: float = 3.2  # mm, the holes for 3 x 2 mm magnets, glued in, in the front corners (0: none)
+    magnet_depth: float = 2.2  # mm: the magnets don't stick out, also with glue under them
     hinge_pin: float = 2.0  # mm, a rod (or a piece of 1.75 mm filament)
     pin_fit: float = 0.0  # mm added to the pin's diameter in the base's knuckles (they hold it)
     pin_play: float = 0.0  # mm added in the lid's knuckles (they turn on it)
@@ -98,8 +108,8 @@ class BitHolderParams:
     large_diameter: float = 22.0  # printed handle (its largest diameter)
     small_handles: int = 4
     small_diameter: float = 14.0
-    handle_clearance: float = 1.0  # on the diameter
-    handle_depth: float = 25.0  # the printed handles' holes
+    handle_clearance: float = 0.0  # on the diameter (the printed handles come out slightly small)
+    handle_depth: float = 30.0  # the printed handles' holes (as deep as the bought ones')
     bought: int = 2  # screwdrivers stored upright, handle down, e.g. Wera
     bought_socket: float = 22.0  # mm, their sockets' diameter (the handle's end, plus clearance)
     bought_handle: float = 22.0  # mm, their handles' diameter: sets the spacing
@@ -116,7 +126,7 @@ class BitHolderParams:
 # ---- layout ---------------------------------------------------------------------------------
 
 ICON_GAP = 1.5  # mm between a row's icon and its label
-GROUP_SPACING = 3.0  # mm between neighbouring groups of a torx or hex row, at least (they are spread over its width)
+PAIR_LABEL_SPACE = 2.0  # mm between neighbouring sizes' labels in a torx or hex row, at least
 PAIR_LABEL_GAP = 0.8  # mm between a group's holes and its size's label below them
 PAIR_ROW_GAP = 2.0  # mm between a torx or hex row's labels and the next row's holes
 
@@ -166,6 +176,27 @@ def _text_width(s: str, size: float) -> float:
     return _WIDTHS[key]
 
 
+def extra_depth(p: BitHolderParams, size: str) -> float:
+    """How much deeper a size's holes are (for longer bits)."""
+    return p.long_extra if size.upper() in [s.upper() for s in _split(p.long_sizes)] else 0.0
+
+
+def magnet_inset(p: BitHolderParams) -> float:
+    """The magnets' centres from the lid's outside (front and side): MAGNET_WALL from its sides
+    and from its rounded corner."""
+    r = p.magnet_diameter / 2 + MAGNET_WALL
+    return max(r, CORNER - (CORNER - r) / math.sqrt(2))
+
+
+def magnet_positions(p: BitHolderParams) -> list[tuple[float, float]]:
+    """In the lid's front corners (the hinge holds the back)."""
+    if p.magnet_diameter <= 0:
+        return []
+    w, d, _ = lid_size(p)
+    c = magnet_inset(p)
+    return [(-w / 2 + c, -d / 2 + c), (w / 2 - c, -d / 2 + c)]
+
+
 def labelled(p: BitHolderParams) -> bool:
     return p.label_depth > 0
 
@@ -181,7 +212,7 @@ _LAYOUTS: dict = {}
 def layout(p: BitHolderParams) -> dict:
     """Where everything under the lid goes, the lid centred on the origin:
       rows: per row (from the back) a dict with 'holes' [(x, y)], 'icons' [(kind, x, y)],
-            and 'texts' [(text, x, y, size, align)];
+            'extra' [mm deeper, per hole] and 'texts' [(text, x, y, size, align)];
       w, d: the lid's outside width and depth."""
     key = tuple(vars(p).values())
     if key in _LAYOUTS:
@@ -198,18 +229,24 @@ def layout(p: BitHolderParams) -> dict:
     plain_w = left_w + grid_w + (LABEL_GAP + text_w + icon_gap + icon if lab else 0.0) if names else 0.0
     # The torx and hex rows: the icon, then per size a group of bits with its label below.
     pairs = pair_rows(p)
-    group_in = (p.pair_bits - 1) * pitch_x(p) + p.hole_size + p.hole_relief
+    group_in = (p.pair_bits - 1) * pitch_x(p) + p.hole_size
     pair_left = icon + LABEL_GAP if icon else 0.0
-    spacing = GROUP_SPACING
 
     def group_w(sizes):
         widest = max((_text_width(s, p.pair_font_size) for s in sizes), default=0.0) if lab else 0.0
         return max(group_in, widest)
 
+    def group_pitch(sizes):  # the same for the whole row
+        gw = group_w(sizes)
+        return max(group_in + p.web + p.pair_gap, gw + PAIR_LABEL_SPACE if gw > group_in else 0.0)
+
+    def span(sizes):
+        return (len(sizes) - 1) * group_pitch(sizes) + group_w(sizes)
+
     def right_icon(kind):  # the hex row has its icon on the left only
         return kind != "hex"
 
-    W = max([plain_w] + [pair_left * (1 + right_icon(k)) + len(sz) * group_w(sz) + (len(sz) - 1) * spacing for k, sz in pairs])
+    W = max([plain_w] + [pair_left * (1 + right_icon(k)) + span(sz) for k, sz in pairs])
     rows = []
     y = 0.0  # from the back (the top of the content) down
     for i, s in enumerate(names):
@@ -224,7 +261,7 @@ def layout(p: BitHolderParams) -> dict:
         if icon and kind:
             icons = [(kind, icon / 2, yc), (kind, W - icon / 2, yc)]  # the right ones in a column at the edge
         rows.append({"holes": [(x0 + p.hole_size / 2 + j * pitch_x(p), yc) for j in range(p.bits)],
-                     "icons": icons, "texts": texts})
+                     "extra": [extra_depth(p, s)] * p.bits, "icons": icons, "texts": texts})
         y = yc - hc / 2
     for k, (kind, sizes) in enumerate(pairs):
         # below the previous row's labels (a torx or hex row's), or its holes
@@ -234,22 +271,20 @@ def layout(p: BitHolderParams) -> dict:
         ly = yc - hole_band / 2 - PAIR_LABEL_GAP - p.pair_font_size / 2
         bottom = (ly - p.pair_font_size / 2) if lab else (yc - hole_band / 2)
         gw = group_w(sizes)
-        n = len(sizes)
-        span = W - pair_left * (1 + right_icon(kind))  # for the groups
-        gap = (span - n * gw) / (n - 1) if n > 1 else 0.0
-        x = pair_left if n > 1 else pair_left + (span - gw) / 2
-        holes, texts = [], []
+        x = max(pair_left, (W - span(sizes)) / 2)  # centred under the plain rows' bits
+        holes, texts, extra = [], [], []
         for s in sizes:
             xc = x + gw / 2
             holes += [(xc + (j - (p.pair_bits - 1) / 2) * pitch_x(p), yc) for j in range(p.pair_bits)]
+            extra += [extra_depth(p, s)] * p.pair_bits
             if lab:
                 texts.append((s, xc, ly, p.pair_font_size, (Align.CENTER, Align.CENTER)))
-            x += gw + gap
+            x += group_pitch(sizes)
         ym = (top + bottom) / 2
         icons = [(kind, icon / 2, ym)] + ([(kind, W - icon / 2, ym)] if right_icon(kind) else []) if icon else []
-        rows.append({"holes": holes, "icons": icons, "texts": texts})
+        rows.append({"holes": holes, "extra": extra, "icons": icons, "texts": texts})
         y = bottom
-    D = -y
+    D = -y + _magnet_room(p, rows, W, -y)
     w = 2 * (p.lid_wall + MARGIN) + W
     d = 2 * (p.lid_wall + MARGIN) + D
     ox, oy = -w / 2 + p.lid_wall + MARGIN, d / 2 - p.lid_wall - MARGIN
@@ -264,6 +299,33 @@ def layout(p: BitHolderParams) -> dict:
     return out
 
 
+def _magnet_room(p: BitHolderParams, rows: list[dict], W: float, D: float) -> float:
+    """mm to add in front of the rows so the bits, icons and labels clear the magnets' posts in
+    the lid's front corners (usually none: the corners are free)."""
+    if p.magnet_diameter <= 0:
+        return 0.0
+    c = magnet_inset(p) - p.lid_wall - MARGIN  # the magnet's centre, in from the content's corner
+    post = p.magnet_diameter / 2 + MAGNET_WALL + 0.3
+    room = 0.0
+
+    def clear(x0, x1, front, r):  # x from the left, the front edge of what's there (above the content's front), both corners
+        nonlocal room
+        dx = max(0.0, min(x0, W - x1) - c)
+        if dx < post + r:
+            room = max(room, c + math.sqrt((post + r) ** 2 - dx ** 2) - front)
+
+    for row in rows:
+        for x, y in row["holes"]:
+            clear(x, x, D + y, hole_corners(p) / 2)
+        for _, x, y in row["icons"]:
+            clear(x, x, D + y, p.font_size / 2)
+        for t, x, y, size, align in row["texts"]:
+            tw = _text_width(t, size)
+            x0 = {Align.MIN: x, Align.CENTER: x - tw / 2, Align.MAX: x - tw}[align[0]]
+            clear(x0, x0 + tw, D + y - size / 2, 0.0)
+    return room
+
+
 def lid_size(p: BitHolderParams) -> tuple[float, float, float]:
     """The lid's outside: width (X), depth (Y) and height over the base (Z)."""
     lay = layout(p)
@@ -273,7 +335,17 @@ def lid_size(p: BitHolderParams) -> tuple[float, float, float]:
 
 def base_height(p: BitHolderParams) -> float:
     """The base's top under the bits and the lid: level with the screwdriver block's top."""
-    return max(FLOOR + p.hole_depth, block_height(p))
+    return max(FLOOR + p.hole_depth + max(e for r in layout(p)["rows"] for e in r["extra"]), block_height(p))
+
+
+def lid_bottom(p: BitHolderParams) -> float:
+    """The closed lid's rim."""
+    return base_height(p) + p.lid_clearance
+
+
+def bit_holes(p: BitHolderParams) -> list[tuple[float, float, float]]:
+    """Every bit hole: x, y, and how much deeper it is (for a longer bit)."""
+    return [(x, y, e) for r in layout(p)["rows"] for (x, y), e in zip(r["holes"], r["extra"])]
 
 
 def bit_positions(p: BitHolderParams) -> list[tuple[float, float]]:
@@ -289,7 +361,7 @@ def hinge_axis(p: BitHolderParams) -> tuple[float, float]:
     """(y, z) of the hinge's axis (along X)."""
     _, d, _ = lid_size(p)
     k = knuckle_radius(p)
-    return d / 2 + HINGE_GAP + k, base_height(p) + k
+    return d / 2 + HINGE_GAP + k, lid_bottom(p) + k
 
 
 def open_angle(p: BitHolderParams) -> float:
@@ -297,9 +369,9 @@ def open_angle(p: BitHolderParams) -> float:
     k = knuckle_radius(p)
     _, _, h = lid_size(p)
     a, b = k + HINGE_GAP, h - k  # the top's back edge, in front of and above the axis
-    # (a sin t + b cos t) = -k: where it comes down to the ledge
+    # (a sin t + b cos t) = -(k + clearance): where it comes down to the ledge
     r, phi = math.hypot(a, b), math.atan2(a, b)
-    return math.degrees(phi + math.acos(-k / r))
+    return math.degrees(phi + math.acos(-(k + p.lid_clearance) / r))
 
 
 def ledge_back(p: BitHolderParams) -> float:
@@ -407,6 +479,16 @@ def validate(p: BitHolderParams) -> None:
         raise ValueError("The bit holes must be between 2 and 50 mm deep.")
     if not p.hole_depth < p.bit_length <= 150:
         raise ValueError("The bits must be longer than the holes are deep (and at most 150 mm).")
+    if len(_split(p.long_sizes)) > 50 or not 0 <= p.long_extra <= 50:
+        raise ValueError("The longer bits can be at most 50 mm longer (and at most 50 sizes).")
+    if not 0 <= p.pair_gap <= 30:
+        raise ValueError("The extra gap between the torx and hex sizes must be between 0 and 30 mm.")
+    if not 0 <= p.lid_clearance <= 2:
+        raise ValueError("The clearance under the lid must be between 0 and 2 mm.")
+    if p.magnet_diameter and not 1 <= p.magnet_diameter <= 12:
+        raise ValueError("The magnets' holes must be between 1 and 12 mm across (0: no magnets).")
+    if p.magnet_diameter and not 0.5 <= p.magnet_depth <= min(p.bit_length - p.hole_depth + LID_GAP - 1, p.hole_depth):
+        raise ValueError("The magnets' holes must be at least 0.5 mm deep, and less deep than the bits' holes and the lid's inside.")
     if not 0.8 <= p.web <= 20:
         raise ValueError("The web between the bit holes must be between 0.8 and 20 mm.")
     if not 0 <= p.hole_relief <= min(2.0, p.web - 0.6):
@@ -561,16 +643,19 @@ def build_base(p: BitHolderParams):
     # The hinge's base knuckles: a cylinder on a block down to the ledge, with the pin's hole.
     ay, az = hinge_axis(p)
     k = knuckle_radius(p)
-    knuckle = Pos(ay, az) * Circle(k) + Pos(ay, hb + k / 2) * Rectangle(2 * k, k + 0.02)
+    knuckle = Pos(ay, az) * Circle(k) + Pos(ay, (hb + az) / 2) * Rectangle(2 * k, az - hb + 0.02)
     for x0, x1, kind in knuckle_spans(p):
         if kind == "base":
             base = base + _along_x(x0, x1, knuckle)
     pin = _along_x(-1000, 1000, Pos(ay, az) * Circle((p.hinge_pin + p.pin_fit) / 2))
     base = base - pin
     # The bit holes and the labels last, in one cut: the many small faces they add would slow
-    # every boolean after them. The holes are one tool, copied.
-    hole = Pos(0, 0, hb - p.hole_depth) * extrude(_bit_hole(p, 0, 0), amount=p.hole_depth + 1)
-    tools = [Pos(x, y, 0) * hole for x, y in bit_positions(p)]
+    # every boolean after them. The holes are one tool per depth, copied.
+    hole = {e: Pos(0, 0, hb - p.hole_depth - e) * extrude(_bit_hole(p, 0, 0), amount=p.hole_depth + e + 1)
+            for e in {e for _, _, e in bit_holes(p)}}
+    tools = [Pos(x, y, 0) * hole[e] for x, y, e in bit_holes(p)]
+    tools += [Pos(x, y, hb - p.magnet_depth) * extrude(Circle(p.magnet_diameter / 2), amount=p.magnet_depth + 1)
+              for x, y in magnet_positions(p)]
     filling = None
     if p.label_depth > 0:
         text = _labels(p)
@@ -582,23 +667,31 @@ def build_base(p: BitHolderParams):
 
 def build_lid(p: BitHolderParams):
     """The lid closed onto the base."""
-    hb = base_height(p)
+    zb = lid_bottom(p)
     w, d, h = lid_size(p)
     t = p.lid_wall
     # Its vertical corners rounded like the base's (they meet at the front left).
-    lid = Pos(0, 0, hb) * extrude(_rounded(-w / 2, w / 2, -d / 2, d / 2, CORNER), amount=h)
-    lid = lid - Pos(0, 0, hb - 1) * extrude(_rounded(-w / 2 + t, w / 2 - t, -d / 2 + t, d / 2 - t, max(CORNER - t, 0.5)),
-                                           amount=h + 1 - p.lid_thickness)
+    lid = Pos(0, 0, zb) * extrude(_rounded(-w / 2, w / 2, -d / 2, d / 2, CORNER), amount=h)
+    cavity = _rounded(-w / 2 + t, w / 2 - t, -d / 2 + t, d / 2 - t, max(CORNER - t, 0.5))
+    # The magnets' posts: the front corners filled, rounded round the magnet, up to the rim.
+    post = p.magnet_diameter / 2 + MAGNET_WALL
+    for x, y in magnet_positions(p):
+        sx = 1 if x > 0 else -1
+        cavity = cavity - (Pos(x, y) * Circle(post) + Pos(x + sx * 10, y + post - 10) * Rectangle(20, 20)
+                           + Pos(x + sx * (10 - post), y - 10) * Rectangle(20, 20))
+    lid = lid - Pos(0, 0, zb - 1) * extrude(cavity, amount=h + 1 - p.lid_thickness)
+    for x, y in magnet_positions(p):
+        lid = lid - Pos(x, y, zb - 1) * extrude(Circle(p.magnet_diameter / 2), amount=p.magnet_depth + 1)
     # The lip to lift it by, at the top's front edge (on the bed when printed).
     lw, lo, lt = LIP
-    lid = lid + Pos(0, -d / 2 - lo / 2, hb + h - lt) * extrude(Rectangle(lw, lo + 0.02), amount=lt)
+    lid = lid + Pos(0, -d / 2 - lo / 2, zb + h - lt) * extrude(Rectangle(lw, lo + 0.02), amount=lt)
     # Knuckles: a cylinder round the axis on a gusset from the back wall, its top at 45 degrees
     # (so it prints upside down without supports), with the pin's hole.
     ay, az = hinge_axis(p)
     k = knuckle_radius(p)
     yb = d / 2
     ty, tz = ay + k / math.sqrt(2), az + k / math.sqrt(2)  # where the gusset's slope touches the knuckle
-    gusset = Polygon((yb - 0.01, hb), (ay, hb), (ty, tz), (yb - 0.01, tz + ty - yb), align=None)
+    gusset = Polygon((yb - 0.01, zb), (ay, zb), (ty, tz), (yb - 0.01, tz + ty - yb), align=None)
     knuckle = Pos(ay, az) * Circle(k) + gusset
     for x0, x1, kind in knuckle_spans(p):
         if kind == "lid":
@@ -656,7 +749,7 @@ def build_lid_marks(p: BitHolderParams):
     which is up then), the lid closed: (black, red, blue) lists of solids; blue: the heading above the title."""
     lay = lid_marks_layout(p)
     _, _, h = lid_size(p)
-    top = base_height(p) + h
+    top = lid_bottom(p) + h
     z0 = top - LID_MARK_DEPTH
     black, red, blue = [], [], []
     if lay["n"]:
@@ -698,8 +791,8 @@ def build_lid_marks(p: BitHolderParams):
 
 def build_bits(p: BitHolderParams):
     """Plain hexagonal bits in every hole, for the page's assembled view (not in the files)."""
-    return [Pos(0, 0, base_height(p) - p.hole_depth) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length)
-            for x, y in bit_positions(p)]
+    return [Pos(0, 0, base_height(p) - p.hole_depth - e) * extrude(_hex(p, x, y, 6.35), amount=p.bit_length + e)
+            for x, y, e in bit_holes(p)]
 
 
 def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
@@ -726,7 +819,7 @@ def build_bit_holder(p: BitHolderParams, assembled: bool = False) -> Compound:
     else:
         # Turned over about X: the top on the bed, the knuckles at the far side (away from the base).
         _, d, h = lid_size(p)
-        top = base_height(p) + h
+        top = lid_bottom(p) + h
         front = base_extent(p)[2]
         flip = Pos(0, front - 10 - (d / 2 + LIP[1]), 0) * Rot(180, 0, 0) * Pos(0, 0, -top)  # top on the bed, 10 mm in front of the base
         lid = flip * lid
@@ -770,9 +863,15 @@ def describe(p: BitHolderParams) -> str:
     for kind, sizes in pair_rows(p):
         rows.append(f"{len(sizes)} {kind} size{'s' if len(sizes) != 1 else ''} x {p.pair_bits} in a row in front "
                     f"(smallest left, each size's label under its bits)")
+    present = label_list(p) + [s for _, sizes in pair_rows(p) for s in sizes]
+    deeper = [s for s in present if extra_depth(p, s) > 0]
+    long = (f" ({', '.join(deeper)}: {p.hole_depth + p.long_extra:g} mm deep, for bits of {p.bit_length + p.long_extra:g} mm)"
+            if deeper else "")
+    magnets = (f" Two pairs of magnets in the front corners keep the lid closed: glue them in holes {p.magnet_diameter:g} mm across and "
+               f"{p.magnet_depth:g} mm deep (check that each pair attracts)." if p.magnet_diameter else "")
     return (f"{len(bit_positions(p))} bits: " + "; ".join(rows) + f". In hexagonal holes "
-            f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
-            f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{handles} "
+            f"{p.hole_size:g} mm across flats and {p.hole_depth:g} mm deep{long}, under a lid {w:.0f} x {d:.0f} x {h:.0f} mm "
+            f"hinged at the back; it opens upwards and rests open at about {open_angle(p):.0f} degrees.{magnets}{handles} "
             f"The base is {right - left:.0f} x {back - front:.0f} mm. Hinge pin: a {p.hinge_pin:g} mm rod "
             f"(e.g. steel, or filament) {w - 2 * HINGE_INSET:.0f} mm long. Print the base as it stands and the lid upside down, "
             f"without supports.")
