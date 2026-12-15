@@ -5,8 +5,8 @@
     back), the size's label engraved at both ends of the row, a screw head's icon (slotted,
     Phillips, Pozidriv) at both ends outside them. In front of them two rows of torx bits,
     and hex bits in front (`pair_bits` per size, the smallest left), each size's bits together
-    with its label right under them, the row marked by its icon only (the hex row's at its
-    left only). The base under the bits is as
+    with its label right under them, the row marked by its icon
+    at both ends (and TX next to the torx ones). The base under the bits is as
     high as the screwdriver block, so the bits' tops are level with it. A lid hinged along the back edge
     covers them: it opens upwards, swinging back over the hinge, and rests open (leaning back
     on a ledge behind the hinge, about 110 degrees open). Beside the bits (to the right) a
@@ -85,7 +85,7 @@ class BitHolderParams:
     pair_bits: int = 2  # per size in the torx and hex rows
     pair_gap: float = 2.0  # mm between neighbouring sizes in those rows, on top of the web
     pair_font_size: float = 5.0  # mm, their labels (under each size's bits)
-    icons: bool = True  # a screw head's icon at both ends of each row (slotted, Phillips, Pozidriv, torx; hex: left only)
+    icons: bool = True  # a screw head's icon at both ends of each row (slotted, Phillips, Pozidriv, torx, hex)
     hole_size: float = 6.7  # mm across flats, for 6.35 mm (1/4") bits
     hole_depth: float = 10.0
     hole_relief: float = 0.4  # mm, round reliefs at the holes' corners (across; 0: none): bits' corners are sharp, printed ones round
@@ -127,6 +127,7 @@ class BitHolderParams:
 
 ICON_GAP = 1.5  # mm between a row's icon and its label
 PAIR_LABEL_SPACE = 2.0  # mm between neighbouring sizes' labels in a torx or hex row, at least
+PAIR_ROW_LABELS = {"torx": "TX"}  # next to the row's icons, at both ends
 PAIR_LABEL_GAP = 0.8  # mm between a group's holes and its size's label below them
 PAIR_ROW_GAP = 2.0  # mm between a torx or hex row's labels and the next row's holes
 
@@ -230,7 +231,10 @@ def layout(p: BitHolderParams) -> dict:
     # The torx and hex rows: the icon, then per size a group of bits with its label below.
     pairs = pair_rows(p)
     group_in = (p.pair_bits - 1) * pitch_x(p) + p.hole_size
-    pair_left = icon + LABEL_GAP if icon else 0.0
+
+    def pair_left(kind):  # the icon and the row's label, if any
+        t = PAIR_ROW_LABELS.get(kind) if lab else None
+        return (icon + icon_gap + _text_width(t, p.font_size) if t else icon) + LABEL_GAP if icon or t else 0.0
 
     def group_w(sizes):
         widest = max((_text_width(s, p.pair_font_size) for s in sizes), default=0.0) if lab else 0.0
@@ -243,10 +247,7 @@ def layout(p: BitHolderParams) -> dict:
     def span(sizes):
         return (len(sizes) - 1) * group_pitch(sizes) + group_w(sizes)
 
-    def right_icon(kind):  # the hex row has its icon on the left only
-        return kind != "hex"
-
-    W = max([plain_w] + [pair_left * (1 + right_icon(k)) + span(sz) for k, sz in pairs])
+    W = max([plain_w] + [2 * pair_left(k) + span(sz) for k, sz in pairs])
     rows = []
     y = 0.0  # from the back (the top of the content) down
     for i, s in enumerate(names):
@@ -271,7 +272,7 @@ def layout(p: BitHolderParams) -> dict:
         ly = yc - hole_band / 2 - PAIR_LABEL_GAP - p.pair_font_size / 2
         bottom = (ly - p.pair_font_size / 2) if lab else (yc - hole_band / 2)
         gw = group_w(sizes)
-        x = max(pair_left, (W - span(sizes)) / 2)  # centred under the plain rows' bits
+        x = max(pair_left(kind), (W - span(sizes)) / 2)  # centred under the plain rows' bits
         holes, texts, extra = [], [], []
         for s in sizes:
             xc = x + gw / 2
@@ -281,7 +282,10 @@ def layout(p: BitHolderParams) -> dict:
                 texts.append((s, xc, ly, p.pair_font_size, (Align.CENTER, Align.CENTER)))
             x += group_pitch(sizes)
         ym = (top + bottom) / 2
-        icons = [(kind, icon / 2, ym)] + ([(kind, W - icon / 2, ym)] if right_icon(kind) else []) if icon else []
+        if lab and kind in PAIR_ROW_LABELS:
+            texts += [(PAIR_ROW_LABELS[kind], icon + icon_gap, ym, p.font_size, (Align.MIN, Align.CENTER)),
+                      (PAIR_ROW_LABELS[kind], W - icon - icon_gap, ym, p.font_size, (Align.MAX, Align.CENTER))]
+        icons = [(kind, icon / 2, ym), (kind, W - icon / 2, ym)] if icon else []
         rows.append({"holes": holes, "extra": extra, "icons": icons, "texts": texts})
         y = bottom
     D = -y + _magnet_room(p, rows, W, -y)
