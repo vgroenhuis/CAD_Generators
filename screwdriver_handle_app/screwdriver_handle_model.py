@@ -89,7 +89,7 @@ class HandleParams:
     thread_length: float = 6.0  # the cap's plug, into the handle
     thread_clearance: float = 0.3  # on the radius
     cap_oversize: float = 0.0  # the cap's flange is this much larger in radius than the handle (easier to grab)
-    magnet_clearance: float = 0.0  # between the magnet and each flat of its hexagonal pocket
+    magnet_clearance: float = 0.1  # between the magnet and each flat of its hexagonal pocket: loose, glued in
     socket_relief: float = 0.4  # diameter of the round reliefs at the socket's corners (0: none)
 
 
@@ -104,7 +104,7 @@ PRESETS = {
 
 def magnet_pocket_size(p: HandleParams) -> float:
     """The magnet's pocket, across flats: a hexagon, whose flat sides print more accurately
-    and consistently than a round hole (the magnet touches the six flats)."""
+    and consistently than a round hole. With the clearance the magnet sits loose, to be glued in."""
     return p.magnet_diameter + 2 * p.magnet_clearance
 
 
@@ -603,7 +603,7 @@ def describe(p: HandleParams) -> str:
     if p.magnet_diameter > 0 and p.magnet_height > 0:
         text += (f" Magnet Ø{p.magnet_diameter:g} x {p.magnet_height:g} mm, {p.magnet_gap:g} mm below the socket: "
                  f"its pocket runs from Z = {lay.pocket_bottom:.2f} to {lay.pocket_top:.2f} mm. In the slicer, pause "
-                 f"the print at the first layer above Z = {lay.pocket_top:.2f} mm, drop the magnet in, and resume.")
+                 f"the print at the first layer above Z = {lay.pocket_top:.2f} mm, glue the magnet in, and resume.")
     return text
 
 
