@@ -10,6 +10,9 @@
         (`magnet_diameter` across flats plus `magnet_clearance` on each flat, `magnet_height`
         high): flat sides print more accurately than a round hole. The magnet goes in while the
         print is paused just before the pocket's roof: describe() gives that height.
+      * a small groove around the outside (`groove_depth` x `groove_height`) that starts at that
+        same height: the layers after the pause don't line up exactly with those before it, and
+        the groove's step hides that
       * from the bottom up, `holes` hexagonal storage holes (`hole_size` across flats,
         up to 3 in a honeycomb around the axis), each for a stack of spare bits, with a pointed
         (45 degree) roof, ending `storage_gap` mm below the magnet so that it doesn't hold the
@@ -91,6 +94,8 @@ class HandleParams:
     cap_oversize: float = 0.0  # the cap's flange is this much larger in radius than the handle (easier to grab)
     magnet_clearance: float = 0.1  # between the magnet and each flat of its hexagonal pocket: loose, glued in
     socket_relief: float = 0.4  # diameter of the round reliefs at the socket's corners (0: none)
+    groove_depth: float = 0.6  # the groove that hides the pause for the magnet (0: none)
+    groove_height: float = 1.0
 
 
 # Named settings the page offers (each a complete set; the defaults are the page's start).
@@ -111,6 +116,19 @@ def magnet_pocket_size(p: HandleParams) -> float:
 def magnet_pocket_radius(p: HandleParams) -> float:
     """To the magnet pocket's corners (0 without a magnet)."""
     return magnet_pocket_size(p) / math.sqrt(3) if p.magnet_diameter > 0 and p.magnet_height > 0 else 0.0
+
+
+def has_groove(p: HandleParams) -> bool:
+    """The groove hides the pause for the magnet: no magnet, no groove."""
+    return p.groove_depth > 0 and p.groove_height > 0 and p.magnet_diameter > 0 and p.magnet_height > 0
+
+
+def groove_radius(p: HandleParams) -> float:
+    """The floor of the groove at the pause, a cylinder: `groove_depth` in from the surface at the
+    groove's bottom (from the knurl's own grooves, where it lies in the knurl)."""
+    lay = layout(p)
+    knurled = p.knurl and lay.pocket_top < lay.knurl_top
+    return radius_at(p, lay.pocket_top, lay.length) - (p.knurl_depth if knurled else 0.0) - p.groove_depth
 
 
 def socket_radius(p: HandleParams) -> float:
@@ -219,6 +237,8 @@ def validate(p: HandleParams) -> None:
         raise ValueError("The socket's corner reliefs must be between 0 (none) and 2 mm across.")
     if not 0 <= p.magnet_clearance <= 1:
         raise ValueError("The magnet clearance must be between 0 and 1 mm.")
+    if not 0 <= p.groove_depth <= 3 or not 0 <= p.groove_height <= 10:
+        raise ValueError("The groove at the pause must be at most 3 mm deep and 10 mm high (0: none).")
     r = p.diameter / 2
     grip = r - (p.knurl_depth if p.knurl else 0)  # the knurl's grooves
     widest = max(socket_radius(p), magnet_pocket_radius(p))
@@ -253,6 +273,19 @@ def validate(p: HandleParams) -> None:
     if lay.pocket_bottom < (p.thread_length if p.holes else 2.0):
         raise ValueError(f"The handle is too short for the socket and the magnet: make it at least "
                          f"{math.ceil(p.length - lay.pocket_bottom + 2)} mm long.")
+    groove_room = lay.length - (TIP_ROUND if p.taper_length > 0 else TOP_ROUND) - lay.pocket_top
+    if has_groove(p) and p.groove_height > groove_room + 1e-6:
+        raise ValueError("The groove at the pause reaches the rounded top edge: " +
+                         (f"make it at most {math.floor(groove_room * 10 + 1e-6) / 10:g} mm high, or 0 for none."
+                          if groove_room >= 0.1 else "set its height to 0 for none, or make the socket deeper."))
+    if has_groove(p):
+        # The magnet's pocket ends where the groove starts, but their corners are that close.
+        cavity = max(magnet_pocket_radius(p), socket_radius(p) if p.groove_height > p.magnet_gap else 0.0)
+        if groove_radius(p) < cavity + MIN_WALL:
+            deepest = p.groove_depth + groove_radius(p) - cavity - MIN_WALL
+            raise ValueError("The groove at the pause leaves too little wall around the magnet or the socket: " +
+                             (f"make it at most {math.floor(deepest * 10 + 1e-6) / 10:g} mm deep, or 0 for none."
+                              if deepest >= 0.1 else "set its depth to 0 for none, or use a larger diameter."))
     if lay.knurl_top - lay.knurl_bottom < 5 and p.knurl:
         raise ValueError("The handle is too short for a knurl: turn it off or make the handle longer.")
 
@@ -428,6 +461,10 @@ def build_handle(p: HandleParams) -> Part:
     # No chamfer at the bottom: the whole bottom face holds on to the print bed.
     collar = Part(revolve(Plane.XZ * Polygon((0, 0), (r, 0), (r, split), (0, split), align=None), Axis.Z).wrapped)
     upper = _outer_rings(p, split, lay.length, (lay.knurl_bottom, lay.knurl_top), TOP_ROUND)
+    if has_groove(p):
+        # From the pocket's roof up, so the first layer after the pause is the groove's first.
+        upper = upper.cut(Part((Pos(0, 0, lay.pocket_top) * extrude(
+            Circle(r + 5) - Circle(groove_radius(p)), amount=p.groove_height)).wrapped))
     inner, outer = thread_radii(p)
     # The opening for the cap: a threaded rod's shape, a little longer than the plug; the thread
     # starts right at the bottom.
@@ -604,6 +641,8 @@ def describe(p: HandleParams) -> str:
         text += (f" Magnet Ø{p.magnet_diameter:g} x {p.magnet_height:g} mm, {p.magnet_gap:g} mm below the socket: "
                  f"its pocket runs from Z = {lay.pocket_bottom:.2f} to {lay.pocket_top:.2f} mm. In the slicer, pause "
                  f"the print at the first layer above Z = {lay.pocket_top:.2f} mm, glue the magnet in, and resume.")
+        if has_groove(p):
+            text += f" A groove around the handle, {p.groove_depth:g} mm deep and {p.groove_height:g} mm high, starts there to hide the pause."
     return text
 
 
