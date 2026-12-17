@@ -81,7 +81,7 @@ class HandleParams:
     knurl: bool = True
     knurl_depth: float = 0.7
     knurl_count: int = 24  # diamonds around
-    socket_size: float = 6.65  # across flats, for 6.35 mm (1/4") bits
+    socket_size: float = 6.6  # across flats, for 6.35 mm (1/4") bits
     socket_depth: float = 8.0
     magnet_diameter: float = 8.0
     magnet_height: float = 3.0
@@ -100,9 +100,9 @@ class HandleParams:
 # Named settings the page offers (each a complete set; the defaults are the page's start).
 PRESETS = {
     "Standard 22 mm screwdriver handle with three storage holes":
-        replace(HandleParams(), socket_size=6.65),
+        replace(HandleParams(), socket_size=6.6),
     "Slim 14 mm handle with one storage hole":
-        replace(HandleParams(), diameter=14.0, holes=1, taper_length=10.0, socket_size=6.65),
+        replace(HandleParams(), diameter=14.0, holes=1, taper_length=10.0, socket_size=6.6),
 }
 
 
