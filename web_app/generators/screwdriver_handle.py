@@ -38,7 +38,7 @@ def _params(
 	thread_length: float = Query(...), thread_clearance: float = Query(...),
 	cap_oversize: float = Query(0.0), magnet_clearance: float = Query(0.1),
 	socket_relief: float = Query(0.4),
-	groove_depth: float = Query(0.6), groove_height: float = Query(1.0),
+	step_depth: float = Query(0.2),
 ) -> HandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
@@ -48,12 +48,12 @@ def _params(
 	if magnet_diameter == 0 or magnet_height == 0:
 		magnet_diameter = magnet_height = 0.0
 		magnet_clearance = DEFAULT.magnet_clearance
-		groove_depth = groove_height = 0.0  # it hides the pause for the magnet
+		step_depth = 0.0  # it hides the pause for the magnet
 	if taper_length == 0:
 		tip_diameter = DEFAULT.tip_diameter
 	p = HandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count, socket_size, socket_depth, magnet_diameter,
 	                 magnet_height, magnet_gap, holes, hole_size, storage_gap, thread_length, thread_clearance,
-	                 cap_oversize, magnet_clearance, socket_relief, groove_depth, groove_height)
+	                 cap_oversize, magnet_clearance, socket_relief, step_depth)
 	try:
 		validate(p)
 	except ValueError as exc:
