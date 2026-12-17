@@ -128,8 +128,8 @@ const SECTION_COLOUR = 0xf0c8a0;
 // Assembled view: the cap moved under the handle, its flange against the handle's bottom and its
 // plug screwed all the way in. The cap's thread starts at the same turn as the handle's (both
 // from 1 mm below their mouth), so moving it straight down makes the threads mesh.
-let capFlange = 3;  // mm, from the summary
-let capHeight = 8.6;  // mm, flange and plug, from the summary
+let capFlange = 4;  // mm, from the summary
+let capHeight = 9.6;  // mm, flange and plug, from the summary
 let capHome = null;
 let lastQuery = null;  // the query of the model shown  // the cap node's own position in print orientation
 

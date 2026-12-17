@@ -68,7 +68,7 @@ COLLAR_TOP = 5.0  # mm of smooth grip below the top
 TOP_ROUND = 3.0  # radius of the rounded top edge
 TIP_ROUND = 1.2  # radius of the rounded top edge of a tapered handle
 TAPER_COLLAR = 2.0  # mm of smooth grip between the knurl and the taper
-CAP_FLANGE = 3.0  # mm, the cap's flange height
+CAP_FLANGE = 4.0  # mm, the cap's flange height
 KNURL_ANGLE = 30.0  # degrees between the knurl's lines and the axis
 SEGMENTS = 72  # around the smooth parts of the handle (an even number)
 
