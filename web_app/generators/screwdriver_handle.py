@@ -38,12 +38,12 @@ def _params(
 	thread_length: float = Query(...), thread_clearance: float = Query(...),
 	cap_oversize: float = Query(0.0), magnet_clearance: float = Query(0.1),
 	socket_relief: float = Query(0.4),
-	step_depth: float = Query(0.2),
+	step_depth: float = Query(0.2), cap_chamfer: float = Query(2.0),
 ) -> HandleParams:
 	if not knurl:  # its settings don't matter: one cache entry
 		knurl_depth, knurl_count = DEFAULT.knurl_depth, DEFAULT.knurl_count
 	if holes == 0:  # no cap either
-		cap_oversize = DEFAULT.cap_oversize
+		cap_oversize, cap_chamfer = DEFAULT.cap_oversize, DEFAULT.cap_chamfer
 		hole_size, storage_gap = DEFAULT.hole_size, DEFAULT.storage_gap
 	if magnet_diameter == 0 or magnet_height == 0:
 		magnet_diameter = magnet_height = 0.0
@@ -53,7 +53,7 @@ def _params(
 		tip_diameter = DEFAULT.tip_diameter
 	p = HandleParams(diameter, length, taper_length, tip_diameter, knurl, knurl_depth, knurl_count, socket_size, socket_depth, magnet_diameter,
 	                 magnet_height, magnet_gap, holes, hole_size, storage_gap, thread_length, thread_clearance,
-	                 cap_oversize, magnet_clearance, socket_relief, step_depth)
+	                 cap_oversize, magnet_clearance, socket_relief, step_depth, cap_chamfer)
 	try:
 		validate(p)
 	except ValueError as exc:

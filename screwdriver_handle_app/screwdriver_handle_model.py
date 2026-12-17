@@ -18,8 +18,9 @@
         (45 degree) roof, ending `storage_gap` mm below the magnet so that it doesn't hold the
         topmost spare bits. Their length follows from the rest: as long as fits (see layout())
       * at the bottom a threaded opening with a shallow conical (20 degree) ceiling, closed by a
-        separate screw cap (a plug with a flange) that the bits rest on. No chamfers at the
-        bottom of the handle or the cap: their whole bottom faces hold on to the print bed.
+        separate screw cap (a plug with a flange) that the bits rest on. No chamfer at the
+        bottom of the handle: its whole bottom face holds on to the print bed. The cap's bottom
+        edge has a 45 degree chamfer (`cap_chamfer`), as it would be sharp in the hand
       * everything prints without supports (overhangs at most 45 degrees, except the magnet
         pocket's short flat roof and the opening's shallow ceiling, a short span)
       * a diamond knurl on the grip between smooth collars at both ends, and on the cap's flange
@@ -95,6 +96,7 @@ class HandleParams:
     magnet_clearance: float = 0.1  # between the magnet and each flat of its hexagonal pocket: loose, glued in
     socket_relief: float = 0.4  # diameter of the round reliefs at the socket's corners (0: none)
     step_depth: float = 0.2  # the outside is this much further in above the pause for the magnet, to hide it (0: none)
+    cap_chamfer: float = 2.0  # 45 degrees, around the cap's bottom edge (0: none)
 
 
 # Named settings the page offers (each a complete set; the defaults are the page's start).
@@ -224,6 +226,8 @@ def validate(p: HandleParams) -> None:
         raise ValueError("The thread clearance must be between 0 and 1 mm.")
     if not 0 <= p.cap_oversize <= 10:
         raise ValueError("The cap oversize must be between 0 and 10 mm.")
+    if not 0 <= p.cap_chamfer <= CAP_FLANGE - 0.5:
+        raise ValueError(f"The cap's chamfer must be between 0 (none) and {CAP_FLANGE - 0.5:g} mm.")
     if not 0 <= p.socket_relief <= 2:
         raise ValueError("The socket's corner reliefs must be between 0 (none) and 2 mm across.")
     if not 0 <= p.magnet_clearance <= 1:
@@ -531,9 +535,14 @@ def build_cap(p: HandleParams) -> Part:
     validate(p)
     r = p.diameter / 2
     # A disc, knurled like the handle for grip and a little larger than it (even its grooves
-    # stand out), so it is easy to grab: no chamfers, so it sits flush against the handle's
-    # flat bottom.
+    # stand out), so it is easy to grab: no chamfer at its top, so it sits flush against the
+    # handle's flat bottom.
     flange = _outer_rings(p, 0.0, CAP_FLANGE, (0.0, CAP_FLANGE), None, r + p.cap_oversize)
+    if p.cap_chamfer > 0:
+        # Around the bottom edge, comfortable in the hand: what lies outside a 45 degree cone.
+        edge, c = r + p.cap_oversize, p.cap_chamfer
+        flange = flange.cut(Part(revolve(Plane.XZ * Polygon(
+            (edge - c - 1, -1), (edge + 1, -1), (edge + 1, c + 1), align=None), Axis.Z).wrapped))
     inner, outer = thread_radii(p)
     c = p.thread_clearance
     top = CAP_FLANGE + p.thread_length - THREAD_GAP
