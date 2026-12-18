@@ -75,7 +75,7 @@ SEGMENTS = 72  # around the smooth parts of the handle (an even number)
 
 @dataclass
 class HandleParams:
-    diameter: float = 22.0
+    diameter: float = 21.8  # nominal 22: the Bit Holder's 22 mm holes have no clearance
     length: float = 100.0
     taper_length: float = 20.0  # the top narrows over this length (0: no taper), for tight spaces
     tip_diameter: float = 12.0  # where the cone would meet the top face (its edge is rounded)
@@ -100,11 +100,13 @@ class HandleParams:
 
 
 # Named settings the page offers (each a complete set; the defaults are the page's start).
+# The names give the nominal diameters, those of the Bit Holder's holes: these have no clearance, so
+# the handles are 0.2 mm narrower.
 PRESETS = {
     "Standard 22 mm screwdriver handle with three storage holes":
         replace(HandleParams(), socket_size=6.6),
     "Slim 14 mm handle with one storage hole":
-        replace(HandleParams(), diameter=14.0, holes=1, taper_length=10.0, socket_size=6.6),
+        replace(HandleParams(), diameter=13.8, holes=1, taper_length=10.0, socket_size=6.6),
 }
 
 
@@ -145,7 +147,7 @@ def holes_radius(p: HandleParams) -> float:
 
 def thread_radii(p: HandleParams) -> tuple[float, float]:
     """The opening's thread: inner (crest) and outer (root) radius."""
-    inner = max(holes_radius(p) + 0.3, p.magnet_diameter / 2, 5.0)
+    inner = max(holes_radius(p) + 0.3, p.magnet_diameter / 2, 4.9)  # (4.9: just fits the slim 13.8 mm handle)
     return inner, inner + THREAD_DEPTH
 
 
@@ -243,7 +245,7 @@ def validate(p: HandleParams) -> None:
     if holes_radius(p) > grip - MIN_WALL:
         raise ValueError(f"The storage holes don't fit in the handle: use a diameter of at least "
                          f"{math.ceil(2 * (holes_radius(p) + MIN_WALL + r - grip))} mm, smaller holes or fewer.")
-    if thread_radii(p)[1] > r - MIN_WALL:
+    if thread_radii(p)[1] > r - MIN_WALL + 1e-6:
         raise ValueError(f"The cap's thread doesn't fit in the handle: use a diameter of at least "
                          f"{math.ceil(2 * (thread_radii(p)[1] + MIN_WALL))} mm.")
     lay = layout(p)

@@ -108,7 +108,7 @@ class BitHolderParams:
     large_diameter: float = 22.0  # printed handle (its largest diameter)
     small_handles: int = 4
     small_diameter: float = 14.0
-    handle_clearance: float = 0.0  # on the diameter (the printed handles come out slightly small)
+    handle_clearance: float = 0.0  # on the diameter (the Screwdriver Handles are 0.2 mm under their nominal diameter)
     handle_depth: float = 30.0  # the printed handles' holes (as deep as the bought ones')
     bought: int = 2  # screwdrivers stored upright, handle down, e.g. Wera
     bought_socket: float = 22.0  # mm, their sockets' diameter (the handle's end, plus clearance)
