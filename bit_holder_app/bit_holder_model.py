@@ -115,10 +115,10 @@ class BitHolderParams:
     bought_handle: float = 22.0  # mm, their handles' diameter: sets the spacing
     bought_depth: float = 30.0  # their holes' depth
     handle_columns: int = 2  # each from the back: bought, large, small
-    lid_url: str = "https://closer.ram.eemcs.utwente.nl/bits/"  # a QR code on the lid's top ("": none)
+    lid_url: str = "https://cls.eemcs.utwente.nl/bits/"  # a QR code on the lid's top ("": none)
     lid_heading: str = "RaM screwdriver bits"  # blue, above the title ("": none)
     lid_title: str = "Read first"  # red, above the QR code
-    lid_caption: str = "closer.ram.eemcs.utwente.nl/bits"  # black, below the QR code ("": none)
+    lid_caption: str = "cls.eemcs.utwente.nl/bits"  # black, below the QR code ("": none)
     lid_note: str = "screwed"  # black, on the inside of the lid's top (readable with the lid open)
     column_gap: float = 1.0  # mm between the lid and the first column, and between columns (their widest handles)
 
